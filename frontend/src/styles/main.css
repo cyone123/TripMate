@@ -24,11 +24,11 @@ button { cursor: pointer; }
 button:disabled, textarea:disabled { cursor: not-allowed; opacity: .55; }
 button:focus-visible, textarea:focus-visible { outline: 3px solid rgba(249, 115, 22, .42); outline-offset: 2px; }
 
-.app-shell { position: relative; min-height: 100vh; overflow: hidden; padding: 24px; background: linear-gradient(135deg, #eefaff 0%, #f7fbff 46%, #fff8f2 100%); }
+.app-shell { position: relative; height: 100dvh; min-height: 0; overflow: hidden; padding: 24px; background: linear-gradient(135deg, #eefaff 0%, #f7fbff 46%, #fff8f2 100%); }
 .ambient-glow { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(4px); opacity: .5; }
 .glow-one { width: 420px; height: 420px; top: -180px; right: 8%; background: rgba(125, 211, 252, .22); }
 .glow-two { width: 320px; height: 320px; bottom: -140px; left: 22%; background: rgba(251, 191, 36, .14); }
-.workspace-grid { position: relative; z-index: 1; display: grid; grid-template-columns: 250px minmax(370px, 1.12fr) minmax(350px, .88fr); gap: 16px; min-height: calc(100vh - 48px); max-width: 1680px; margin: 0 auto; }
+.workspace-grid { position: relative; z-index: 1; display: grid; grid-template-columns: 250px minmax(370px, 1.12fr) minmax(350px, .88fr); gap: 16px; height: calc(100dvh - 48px); min-height: 0; max-width: 1680px; margin: 0 auto; }
 .panel-surface { background: var(--surface); border: 1px solid rgba(255,255,255,.76); box-shadow: var(--shadow); backdrop-filter: blur(18px); }
 .sidebar, .chat-panel, .itinerary-panel { border-radius: 26px; min-height: 0; }
 .sidebar { display: flex; flex-direction: column; padding: 22px 16px; }
@@ -62,6 +62,12 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid rgba(249, 115,
 .sidebar-footer p { margin: 11px 0 0; color: #87a0af; font-size: 11px; line-height: 1.6; }
 
 .chat-panel, .itinerary-panel { display: flex; flex-direction: column; overflow: hidden; }
+.chat-panel-content, .itinerary-panel-content { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.workspace-header, .itinerary-header { flex: 0 0 auto; }
+.header-actions { display: flex; align-items: center; gap: 9px; }
+.collapse-button { display: none; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; border: 1px solid rgba(125,180,211,.3); border-radius: 11px; color: var(--sky-deep); background: rgba(255,255,255,.72); }
+.collapse-button:hover { border-color: var(--sky); background: var(--sky-soft); }
+.collapse-button svg { width: 17px; height: 17px; }
 .workspace-header, .itinerary-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 26px 28px 19px; border-bottom: 1px solid var(--line); }
 .workspace-header h2, .itinerary-header h2 { font-size: 21px; letter-spacing: -.03em; }
 .header-context { display: flex; align-items: center; gap: 7px; color: #7091a3; font-size: 11px; }
@@ -107,7 +113,7 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid rgba(249, 115,
 
 .itinerary-header { align-items: flex-start; }
 .plan-badge { padding: 8px 9px; border-radius: 10px; color: #9c4c1d; background: #fff0e7; font-size: 10px; font-weight: 700; white-space: nowrap; }
-.empty-plan { min-height: 320px; padding: 24px; }
+.empty-plan { display: grid; place-items: center; align-content: center; flex: 1; min-height: 0; padding: 24px; }
 .route-line { position: relative; width: 130px; height: 1px; margin: 0 auto 28px; background: linear-gradient(90deg, transparent, var(--sky), transparent); }
 .route-line::before, .route-line::after { content: ''; position: absolute; top: -4px; width: 9px; height: 9px; border: 2px solid var(--sky); border-radius: 50%; background: #fff; }
 .route-line::before { left: 26px; }.route-line::after { right: 26px; }
@@ -137,6 +143,6 @@ button:focus-visible, textarea:focus-visible { outline: 3px solid rgba(249, 115,
 @keyframes spin { to { transform: rotate(360deg); } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-@media (max-width: 1200px) { .workspace-grid { grid-template-columns: 220px minmax(340px, 1fr); }.itinerary-panel { grid-column: 1 / -1; min-height: 420px; }.itinerary-panel .plan-scroll { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }.itinerary-panel .itinerary-header, .itinerary-panel .plan-summary, .itinerary-panel .tips-card { grid-column: 1 / -1; } }
-@media (max-width: 760px) { .app-shell { padding: 10px; }.workspace-grid { display: flex; flex-direction: column; min-height: calc(100vh - 20px); }.sidebar { min-height: auto; }.sidebar-footer { display: none; }.session-list { display: flex; overflow-x: auto; }.session-row { min-width: 180px; }.chat-panel { min-height: 620px; }.itinerary-panel { min-height: 500px; }.itinerary-panel .plan-scroll { display: block; }.workspace-header, .itinerary-header { padding: 20px 18px 15px; }.message-scroll, .plan-scroll { padding: 18px; }.header-context { display: none; }.message-row { max-width: 96%; }.composer { margin: 0 12px 18px; } }
+@media (max-width: 1200px) { .workspace-grid { grid-template-columns: 220px minmax(340px, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }.itinerary-panel { grid-column: 1 / -1; min-height: 0; }.itinerary-panel .plan-scroll { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }.itinerary-panel .itinerary-header, .itinerary-panel .plan-summary, .itinerary-panel .tips-card { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .app-shell { padding: 10px; }.workspace-grid { display: flex; flex-direction: column; height: calc(100dvh - 20px); min-height: 0; overflow: hidden; }.sidebar { flex: 0 0 auto; min-height: auto; }.sidebar-footer { display: none; }.session-list { display: flex; overflow-x: auto; }.session-row { min-width: 180px; }.chat-panel, .itinerary-panel { flex: 1 1 0; min-height: 0; }.chat-panel.is-collapsed, .itinerary-panel.is-collapsed { flex: 0 0 auto; }.chat-panel.is-collapsed .chat-panel-content, .itinerary-panel.is-collapsed .itinerary-panel-content { display: none; }.itinerary-panel .plan-scroll { display: block; }.collapse-button { display: grid; }.workspace-header, .itinerary-header { padding: 20px 18px 15px; }.message-scroll, .plan-scroll { padding: 18px; }.header-context { display: none; }.message-row { max-width: 96%; }.composer { margin: 0 12px 18px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
