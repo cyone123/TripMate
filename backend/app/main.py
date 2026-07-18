@@ -1,0 +1,46 @@
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.agent.checkpointer import checkpointer_context
+from app.agent.graph import build_agent
+from app.agent.rag import KnowledgeRetriever
+from app.api import health, messages, sessions
+from app.core.config import ensure_runtime_dirs, settings
+from app.db.database import init_db
+from app.services.agent_service import AgentService
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    ensure_runtime_dirs()
+    init_db()
+    retriever = KnowledgeRetriever(settings.chroma_path, settings.knowledge_path)
+    with checkpointer_context(settings.checkpoint_db_path) as checkpointer:
+        agent = build_agent(settings, checkpointer, retriever)
+        app.state.settings = settings
+        app.state.checkpointer = checkpointer
+        app.state.agent = agent
+        app.state.agent_service = AgentService(agent, checkpointer, settings.max_history_messages)
+        yield
+
+
+app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins or ["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.include_router(health.router, prefix="/api")
+app.include_router(sessions.router, prefix="/api")
+app.include_router(messages.router, prefix="/api")
+
+
+@app.get("/")
+def root():
+    return {"name": settings.app_name, "docs": "/docs"}

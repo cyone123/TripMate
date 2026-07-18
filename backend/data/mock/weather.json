@@ -1,0 +1,5 @@
+{
+  "杭州": {"condition": "多云", "temperature": "19-26℃"},
+  "成都": {"condition": "小雨转阴", "temperature": "16-23℃"},
+  "北京": {"condition": "晴", "temperature": "18-29℃"}
+}

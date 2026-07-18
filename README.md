@@ -1,0 +1,45 @@
+# TripMate 智能旅行规划 Agent
+
+这是 AI Agent 综合实践课的前后端分离项目模板。项目使用 FastAPI、Vue 3、LangChain/LangGraph、SQLite 和 Chroma，学生主要补全 Agent 的 Prompt、Tool、Graph 和结构化输出相关内容。
+
+## 项目结构
+
+```text
+backend/    FastAPI、SQLite、Agent、Tool、RAG
+frontend/   Vue 3 会话界面、聊天区、行程卡片
+```
+
+## 快速运行
+
+先启动后端：
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+
+再启动前端：
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+浏览器访问 `http://localhost:5173`。
+
+默认使用 `MOCK_MODE=true`，不需要真实天气、景点或交通 API。后端健康检查位于 `http://localhost:8000/api/health`。
+
+## 学生核心任务
+
+1. 修改 `backend/app/agent/prompts.py`；
+2. 理解并扩展 `backend/app/agent/tools/`；
+3. 修改 `backend/app/agent/graph.py` 的 Agent 配置；
+4. 调整 `TravelPlan` 结构化输出；
+5. 在 Vue 中扩展消息状态或行程卡片。
+
+详细设计、课堂流程、评分标准和实施顺序见：[智能旅行规划Agent项目开发计划.md](./智能旅行规划Agent项目开发计划.md)。
