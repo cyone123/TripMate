@@ -15,6 +15,22 @@ uvicorn app.main:app --reload --port 8000
 
 默认 `MOCK_MODE=true`，不需要天气、景点等外部 API。配置 `OPENAI_API_KEY` 并关闭 Mock 后，Agent 可以切换到真实模型。
 
+## Embedding 模式
+
+Embedding 同样支持两种模式：
+
+```env
+# 跟随 MOCK_MODE；真实模型模式下会使用 OpenAIEmbeddings
+EMBEDDING_MOCK_MODE=
+EMBEDDING_MODEL=text-embedding-3-small
+EMBEDDING_API_KEY=
+EMBEDDING_BASE_URL=
+```
+
+Mock 模式使用本地 96 维确定性向量；真实模式使用配置的 OpenAI-compatible Embedding API。两种模式分别写入 `travel_knowledge_mock` 和 `travel_knowledge_real` collection，避免向量维度混用。
+
+真实 Agent 会额外注册 `retrieve_travel_knowledge` Tool。模型决定调用该工具后，Chroma 返回的文档会作为 `ToolMessage` 追加到当前 Agent 状态，模型再基于历史消息和检索结果生成最终回答。
+
 ## 日志
 
 日志默认输出到终端，使用 `LOG_LEVEL` 控制级别：

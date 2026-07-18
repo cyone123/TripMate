@@ -9,6 +9,7 @@ from app.core.logging import get_logger, log_event
 from app.agent.prompts import SYSTEM_PROMPT
 from app.agent.rag.retriever import KnowledgeRetriever
 from app.agent.tools import (
+    build_knowledge_tool,
     estimate_transport_data,
     get_weather_data,
     search_attractions_data,
@@ -18,6 +19,11 @@ from app.schemas.itinerary import AgentResponse, ItineraryDay, ItineraryItem, Tr
 
 
 logger = get_logger(__name__)
+
+
+def build_real_agent_tools(retriever: KnowledgeRetriever):
+    """Return the tools visible to the real LangGraph Agent, including RAG."""
+    return [*travel_tools(), build_knowledge_tool(retriever)]
 
 
 KNOWN_DESTINATIONS = ["杭州", "成都", "北京", "上海", "西安", "苏州", "厦门", "重庆", "广州", "深圳"]
@@ -52,15 +58,16 @@ def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever):
         if settings.openai_base_url:
             model_kwargs["base_url"] = settings.openai_base_url
         model = ChatOpenAI(**model_kwargs, extra_body={"enable_thinking":False})
+        agent_tools = build_real_agent_tools(retriever)
         agent = create_agent(
             model=model,
-            tools=travel_tools(),
+            tools=agent_tools,
             system_prompt=SYSTEM_PROMPT,
             response_format=AgentResponse,
             checkpointer=checkpointer,
             name="tripmate_travel_agent",
         )
-        log_event(logger, "AGENT_BUILD", mode="real", model=settings.model_name, tools=[tool.name for tool in travel_tools()])
+        log_event(logger, "AGENT_BUILD", mode="real", model=settings.model_name, tools=[tool.name for tool in agent_tools], rag_tool="retrieve_travel_knowledge")
         return agent
     except Exception:
         # The app remains usable in classroom environments where the provider package or credentials are incomplete.

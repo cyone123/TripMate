@@ -12,7 +12,7 @@ load_dotenv(BACKEND_DIR / ".env")
 
 
 def _as_bool(value: str | None, default: bool = False) -> bool:
-    if value is None:
+    if value is None or not value.strip():
         return default
     return value.strip().lower() in {"1", "true", "yes", "y", "on"}
 
@@ -31,6 +31,13 @@ class Settings:
     model_name: str = os.getenv("MODEL_NAME", "gpt-4o-mini")
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
     openai_base_url: str = os.getenv("OPENAI_BASE_URL", "")
+    embedding_model: str = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
+    embedding_api_key: str = os.getenv("EMBEDDING_API_KEY", os.getenv("OPENAI_API_KEY", ""))
+    embedding_base_url: str = os.getenv("EMBEDDING_BASE_URL", os.getenv("OPENAI_BASE_URL", ""))
+    embedding_mock_mode: bool = _as_bool(
+        os.getenv("EMBEDDING_MOCK_MODE"),
+        _as_bool(os.getenv("MOCK_MODE"), True),
+    )
     travel_api_key: str = os.getenv("TRAVEL_API_KEY", "")
     weather_api_url: str = os.getenv("WEATHER_API_URL", "")
     attractions_api_url: str = os.getenv("ATTRACTIONS_API_URL", "")
@@ -43,6 +50,7 @@ class Settings:
         default_factory=lambda: _resolve_path(os.getenv("CHECKPOINT_DB_PATH", "data/checkpoints.db"))
     )
     chroma_path: Path = field(default_factory=lambda: _resolve_path(os.getenv("CHROMA_PATH", "data/chroma")))
+    chroma_collection: str = os.getenv("CHROMA_COLLECTION", "travel_knowledge")
     knowledge_path: Path = field(default_factory=lambda: _resolve_path(os.getenv("KNOWLEDGE_PATH", "data/knowledge")))
     max_history_messages: int = int(os.getenv("MAX_HISTORY_MESSAGES", "20"))
     agent_timeout_seconds: int = int(os.getenv("AGENT_TIMEOUT_SECONDS", "60"))
