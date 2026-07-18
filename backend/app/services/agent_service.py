@@ -1,13 +1,19 @@
 from __future__ import annotations
 
 import json
+import time
 import uuid
 from typing import Any
 
+from app.core.logging import get_logger, log_event
 from app.schemas.itinerary import AgentResponse
 from app.schemas.message import HistoryMessage, MessageResponse
 from app.agent.output_parser import parse_agent_response
+from app.services import message_store
 from app.services.session_service import get_session, update_session
+
+
+logger = get_logger(__name__)
 
 
 def _config(session_id: int) -> dict[str, dict[str, str]]:
@@ -30,20 +36,138 @@ class AgentService:
     def send_message(self, session_id: int, content: str) -> MessageResponse:
         if get_session(session_id) is None:
             raise ValueError("SESSION_NOT_FOUND")
-        raw = self.agent.invoke({"messages": [{"role": "user", "content": content}]}, config=_config(session_id))
-        response = self._normalize_response(raw)
+        started = time.perf_counter()
+        log_event(logger, "AGENT_INPUT", session_id=session_id, thread_id=session_id, content=content)
+        self._ensure_projection(session_id)
+        user_message_id = str(uuid.uuid4())
+        message_store.save_message(
+            session_id,
+            role="user",
+            content=content,
+            message_id=user_message_id,
+        )
+        try:
+            raw = self.agent.invoke({"messages": [{"role": "user", "content": content}]}, config=_config(session_id))
+            log_event(
+                logger,
+                "AGENT_RAW_OUTPUT",
+                session_id=session_id,
+                raw_type=type(raw).__name__,
+                raw_keys=list(raw.keys()) if isinstance(raw, dict) else None,
+            )
+            response = self._normalize_response(raw)
+        except Exception as error:
+            log_event(logger, "AGENT_ERROR", session_id=session_id, error=error)
+            raise
+        response_message_id = str(uuid.uuid4())
+        message_store.save_message(
+            session_id,
+            role="assistant",
+            content=response.content,
+            response_type=response.type,
+            plan=response.plan,
+            message_id=response_message_id,
+        )
         if response.plan:
             update_session(session_id, destination=response.plan.destination)
         update_session(session_id)
+        log_event(
+            logger,
+            "AGENT_OUTPUT",
+            session_id=session_id,
+            response_type=response.type,
+            has_plan=bool(response.plan),
+            tool_calls=response.tool_calls,
+            elapsed_ms=round((time.perf_counter() - started) * 1000, 1),
+            content=response.content,
+        )
         return MessageResponse(
             **response.model_dump(),
-            message_id=str(uuid.uuid4()),
+            message_id=response_message_id,
             session_id=session_id,
         )
 
     def history(self, session_id: int) -> list[HistoryMessage]:
         if get_session(session_id) is None:
             raise ValueError("SESSION_NOT_FOUND")
+        self._ensure_projection(session_id)
+        messages = message_store.list_messages(session_id, self.max_history)
+        log_event(logger, "HISTORY_READ", session_id=session_id, message_count=len(messages))
+        return messages
+
+    def _ensure_projection(self, session_id: int) -> None:
+        if message_store.has_messages(session_id):
+            return
+        log_event(logger, "HISTORY_BACKFILL_START", session_id=session_id)
+        legacy = self._reconstruct_legacy_history(session_id)
+        for item in legacy:
+            message_store.save_message(
+                session_id,
+                role=item.role,
+                content=item.content,
+                response_type=item.response_type,
+                plan=item.plan,
+                message_id=item.id,
+            )
+        log_event(logger, "HISTORY_BACKFILL_DONE", session_id=session_id, message_count=len(legacy))
+
+    def _reconstruct_legacy_history(self, session_id: int) -> list[HistoryMessage]:
+        """Backfill UI history from old LangGraph checkpoints created before session_messages."""
+        if hasattr(self.checkpointer, "list"):
+            checkpoints = list(self.checkpointer.list(_config(session_id), limit=1000))
+            log_event(logger, "CHECKPOINT_HISTORY_SCAN", session_id=session_id, checkpoint_count=len(checkpoints))
+            checkpoints.reverse()
+            result: list[HistoryMessage] = []
+            seen_messages: set[tuple] = set()
+            seen_structured: set[str] = set()
+            for checkpoint in checkpoints:
+                values = checkpoint.checkpoint.get("channel_values", {})
+                for message in values.get("messages", []):
+                    role = {"human": "user", "ai": "assistant"}.get(
+                        getattr(message, "type", ""), ""
+                    )
+                    if role not in {"user", "assistant"}:
+                        continue
+                    content = _message_content(message)
+                    signature = (
+                        role,
+                        getattr(message, "id", None),
+                        content,
+                    )
+                    if signature in seen_messages:
+                        continue
+                    seen_messages.add(signature)
+                    if content.strip():
+                        result.append(
+                            HistoryMessage(
+                                id=f"legacy-{session_id}-{len(result)}",
+                                role=role,
+                                content=content,
+                            )
+                        )
+
+                structured = values.get("structured_response")
+                if structured is not None:
+                    try:
+                        response = parse_agent_response({"structured_response": structured})
+                    except Exception:
+                        continue
+                    fingerprint = json.dumps(response.model_dump(), ensure_ascii=False, sort_keys=True)
+                    if fingerprint in seen_structured:
+                        continue
+                    seen_structured.add(fingerprint)
+                    result.append(
+                        HistoryMessage(
+                            id=f"legacy-{session_id}-{len(result)}",
+                            role="assistant",
+                            content=response.content,
+                            response_type=response.type,
+                            plan=response.plan,
+                        )
+                    )
+            log_event(logger, "CHECKPOINT_HISTORY_RECONSTRUCTED", session_id=session_id, message_count=len(result))
+            return result
+
         state = self._read_state(session_id)
         messages = state.get("messages", []) if isinstance(state, dict) else []
         latest_plan = None
@@ -84,6 +208,7 @@ class AgentService:
             target.delete_thread(thread_id)
         elif hasattr(target, "delete_for_thread"):
             target.delete_for_thread(thread_id)
+        log_event(logger, "AGENT_THREAD_DELETE", session_id=session_id, thread_id=thread_id)
 
     def _read_state(self, session_id: int) -> dict[str, Any]:
         config = _config(session_id)

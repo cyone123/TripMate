@@ -5,6 +5,10 @@ from datetime import date, timedelta
 from langchain_core.tools import tool
 
 from app.core.config import settings
+from app.core.logging import get_logger, log_event
+
+
+logger = get_logger(__name__)
 
 
 WEATHER_DATA = {
@@ -17,6 +21,7 @@ WEATHER_DATA = {
 
 
 def get_weather_data(destination: str, date_range: str = "未来 3 天") -> dict:
+    log_event(logger, "TOOL_CALL", tool="get_weather", destination=destination, date_range=date_range, mode="mock" if settings.mock_mode else "remote")
     if not settings.mock_mode and settings.weather_api_url:
         try:
             import httpx
@@ -30,13 +35,16 @@ def get_weather_data(destination: str, date_range: str = "未来 3 天") -> dict
             response.raise_for_status()
             remote = response.json()
             if isinstance(remote, dict):
-                return {**remote, "destination": destination, "date_range": date_range, "source": "remote"}
-        except Exception:
+                result = {**remote, "destination": destination, "date_range": date_range, "source": "remote"}
+                log_event(logger, "TOOL_RESULT", tool="get_weather", source="remote", result=result)
+                return result
+        except Exception as error:
             # Remote services are optional; the local dataset keeps class demos reliable.
-            pass
+            log_event(logger, "TOOL_REMOTE_FALLBACK", tool="get_weather", error=error)
     default = {"condition": "晴间多云", "temperature": "18-26℃", "advice": "建议关注出发前天气预报"}
     payload = WEATHER_DATA.get(destination, default).copy()
     payload.update({"destination": destination, "date_range": date_range})
+    log_event(logger, "TOOL_RESULT", tool="get_weather", source="local", result=payload)
     return payload
 
 

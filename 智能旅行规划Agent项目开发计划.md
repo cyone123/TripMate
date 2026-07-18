@@ -120,7 +120,7 @@ MCP 作为扩展内容：模板可以提供一个已经封装好的 MCP 旅行�
 | 数据校验 | Pydantic | 请求、响应和旅行计划模型 |
 | Agent | LangChain + LangGraph | 模型、工具、消息和 Agent 状态 |
 | 记忆 | SQLite Checkpointer | 持久化会话状态 |
-| 业务数据库 | SQLite | 会话元数据 |
+| 业务数据库 | SQLite | 会话元数据与前端消息展示投影 |
 | 向量库 | Chroma | 旅行知识检索 |
 | RAG | LangChain Retriever | 文档切分、嵌入和召回 |
 | 外部能力 | 天气/景点 API + Mock | Agent 工具调用 |
@@ -1044,4 +1044,3 @@ flowchart LR
 9. 完善 README、课堂说明和评分材料。
 
 在计划获批前，不创建业务代码、不安装额外依赖、不调用外部 API。
-

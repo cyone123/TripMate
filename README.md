@@ -2,6 +2,10 @@
 
 这是 AI Agent 综合实践课的前后端分离项目模板。项目使用 FastAPI、Vue 3、LangChain/LangGraph、SQLite 和 Chroma，学生主要补全 Agent 的 Prompt、Tool、Graph 和结构化输出相关内容。
 
+学生请先阅读：[学生项目说明文档](./学生项目说明文档.md)。
+
+项目中 Checkpointer 负责 Agent 的多轮记忆；SQLite 的 `session_messages` 表负责前端历史展示，避免依赖 LangGraph 内部 `AIMessage.content` 的具体格式。
+
 ## 项目结构
 
 ```text

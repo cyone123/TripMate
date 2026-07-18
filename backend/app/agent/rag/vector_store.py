@@ -4,7 +4,11 @@ import hashlib
 import re
 from pathlib import Path
 
+from app.core.logging import get_logger, log_event
 from app.agent.rag.documents import load_markdown_documents
+
+
+logger = get_logger(__name__)
 
 
 class SimpleEmbeddingFunction:
@@ -34,8 +38,10 @@ class ChromaKnowledgeStore:
 
             client = chromadb.PersistentClient(path=str(path))
             self.collection = client.get_or_create_collection(name="travel_knowledge")
-        except Exception:
+            log_event(logger, "RAG_VECTOR_STORE_READY", backend="chroma", path=path, collection="travel_knowledge")
+        except Exception as error:
             self.collection = None
+            log_event(logger, "RAG_VECTOR_STORE_FALLBACK", backend="keyword", error=error)
         self._ensure_index()
 
     def _documents(self) -> list[tuple[str, str]]:
@@ -44,6 +50,7 @@ class ChromaKnowledgeStore:
     def _ensure_index(self) -> None:
         documents = self._documents()
         if not documents or self.collection is None:
+            log_event(logger, "RAG_INDEX_SKIP", document_count=len(documents), has_collection=bool(self.collection))
             return
         self.collection.upsert(
             ids=[item[0] for item in documents],
@@ -51,8 +58,10 @@ class ChromaKnowledgeStore:
             metadatas=[{"source": item[0]} for item in documents],
             embeddings=[self.embedding.embed(item[1]) for item in documents],
         )
+        log_event(logger, "RAG_INDEX_READY", document_count=len(documents), sources=[item[0] for item in documents])
 
     def search(self, query: str, top_k: int = 3) -> list[dict[str, str]]:
+        log_event(logger, "RAG_SEARCH", query=query, top_k=top_k, backend="chroma" if self.collection is not None else "keyword")
         if self.collection is not None and self.collection.count():
             result = self.collection.query(
                 query_embeddings=[self.embedding.embed(query)],
@@ -60,10 +69,12 @@ class ChromaKnowledgeStore:
             )
             documents = result.get("documents", [[]])[0]
             metadatas = result.get("metadatas", [[]])[0]
-            return [
+            results = [
                 {"source": metadata.get("source", "knowledge"), "content": content}
                 for content, metadata in zip(documents, metadatas)
             ]
+            log_event(logger, "RAG_SEARCH_RESULT", hit_count=len(results), sources=[item["source"] for item in results])
+            return results
 
         query_chars = set(query)
         scored = []
@@ -71,4 +82,6 @@ class ChromaKnowledgeStore:
             score = sum(1 for char in query_chars if char in content)
             scored.append((score, source, content))
         scored.sort(reverse=True)
-        return [{"source": source, "content": content} for score, source, content in scored[:top_k] if score > 0]
+        results = [{"source": source, "content": content} for score, source, content in scored[:top_k] if score > 0]
+        log_event(logger, "RAG_SEARCH_RESULT", hit_count=len(results), sources=[item["source"] for item in results])
+        return results

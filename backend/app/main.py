@@ -10,12 +10,18 @@ from app.agent.graph import build_agent
 from app.agent.rag import KnowledgeRetriever
 from app.api import health, messages, sessions
 from app.core.config import ensure_runtime_dirs, settings
+from app.core.logging import configure_logging, get_logger, log_event
 from app.db.database import init_db
 from app.services.agent_service import AgentService
 
 
+logger = get_logger(__name__)
+configure_logging()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    log_event(logger, "APP_STARTUP", app_env=settings.app_env, mock_mode=settings.mock_mode, log_level=settings.log_level)
     ensure_runtime_dirs()
     init_db()
     retriever = KnowledgeRetriever(settings.chroma_path, settings.knowledge_path)
@@ -25,7 +31,15 @@ async def lifespan(app: FastAPI):
         app.state.checkpointer = checkpointer
         app.state.agent = agent
         app.state.agent_service = AgentService(agent, checkpointer, settings.max_history_messages)
+        log_event(
+            logger,
+            "APP_READY",
+            agent_type=type(agent).__name__,
+            checkpointer_type=type(checkpointer).__name__,
+            chroma_path=settings.chroma_path,
+        )
         yield
+    log_event(logger, "APP_SHUTDOWN")
 
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)

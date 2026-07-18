@@ -3,6 +3,10 @@ from __future__ import annotations
 from langchain_core.tools import tool
 
 from app.core.config import settings
+from app.core.logging import get_logger, log_event
+
+
+logger = get_logger(__name__)
 
 
 ATTRACTIONS = {
@@ -28,6 +32,7 @@ ATTRACTIONS = {
 
 
 def search_attractions_data(destination: str, category: str = "综合", duration: str = "半天") -> list[dict]:
+    log_event(logger, "TOOL_CALL", tool="search_attractions", destination=destination, category=category, duration=duration, mode="mock" if settings.mock_mode else "remote")
     if not settings.mock_mode and settings.attractions_api_url:
         try:
             import httpx
@@ -41,18 +46,22 @@ def search_attractions_data(destination: str, category: str = "综合", duration
             response.raise_for_status()
             remote = response.json()
             if isinstance(remote, list):
+                log_event(logger, "TOOL_RESULT", tool="search_attractions", source="remote", result_count=len(remote), result=remote)
                 return remote
-        except Exception:
-            pass
+        except Exception as error:
+            log_event(logger, "TOOL_REMOTE_FALLBACK", tool="search_attractions", error=error)
     items = ATTRACTIONS.get(destination, [
         {"name": f"{destination}城市中心", "category": "综合", "description": "适合初次到访的城市探索路线", "cost": 0},
         {"name": f"{destination}当地文化街区", "category": "人文与美食", "description": "适合感受当地生活和品尝特色美食", "cost": 0},
         {"name": f"{destination}城市公园", "category": "自然", "description": "适合安排轻松的半日散步", "cost": 0},
     ])
     if category in {"综合", "", "不限"}:
+        log_event(logger, "TOOL_RESULT", tool="search_attractions", source="local", result_count=len(items), result=items)
         return items
     filtered = [item for item in items if category in item["category"] or item["category"] in category]
-    return filtered or items
+    result = filtered or items
+    log_event(logger, "TOOL_RESULT", tool="search_attractions", source="local", result_count=len(result), result=result)
+    return result
 
 
 @tool

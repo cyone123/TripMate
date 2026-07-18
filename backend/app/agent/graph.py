@@ -5,6 +5,7 @@ from typing import Any
 
 from langchain.agents import create_agent
 
+from app.core.logging import get_logger, log_event
 from app.agent.prompts import SYSTEM_PROMPT
 from app.agent.rag.retriever import KnowledgeRetriever
 from app.agent.tools import (
@@ -14,6 +15,9 @@ from app.agent.tools import (
     travel_tools,
 )
 from app.schemas.itinerary import AgentResponse, ItineraryDay, ItineraryItem, TravelPlan
+
+
+logger = get_logger(__name__)
 
 
 KNOWN_DESTINATIONS = ["杭州", "成都", "北京", "上海", "西安", "苏州", "厦门", "重庆", "广州", "深圳"]
@@ -71,6 +75,15 @@ def _build_plan(profile: dict[str, Any], retriever: KnowledgeRetriever) -> tuple
     weather = get_weather_data(destination, f"未来 {days} 天")
     transport = estimate_transport_data(profile.get("origin", ""), destination, days)
     knowledge = retriever.retrieve(f"{destination} {category} {profile.get('companions', '')}")
+    log_event(
+        logger,
+        "AGENT_PLAN_CONTEXT",
+        destination=destination,
+        travel_days=days,
+        budget=budget,
+        preference=category,
+        knowledge_chars=len(knowledge),
+    )
 
     itinerary_days: list[ItineraryDay] = []
     for day in range(1, days + 1):
@@ -143,11 +156,13 @@ class MockTravelAgent:
         thread_id = str(config.get("configurable", {}).get("thread_id", ""))
         state = self.checkpointer.load(thread_id)
         content = str(payload["messages"][-1]["content"])
+        log_event(logger, "MOCK_AGENT_INVOKE", thread_id=thread_id, content=content, history_count=len(state.get("messages", [])))
         state.setdefault("messages", []).append({"role": "user", "content": content})
         profile = _extract_profile(content, state.get("profile"))
         state["profile"] = profile
 
         if state.get("plan") and any(keyword in content for keyword in ["修改", "调整", "不要", "换成", "轻松"]):
+            log_event(logger, "AGENT_DECISION", thread_id=thread_id, decision="modify_existing_plan")
             plan = _modify_plan(TravelPlan.model_validate(state["plan"]), content)
             response = AgentResponse(
                 type="itinerary",
@@ -158,9 +173,11 @@ class MockTravelAgent:
         else:
             missing = _missing_questions(profile)
             if missing:
+                log_event(logger, "AGENT_DECISION", thread_id=thread_id, decision="ask_question", missing=missing)
                 response = AgentResponse(type="question", content=missing[0], plan=None, tool_calls=[])
             else:
                 plan, calls = _build_plan(profile, self.retriever)
+                log_event(logger, "AGENT_DECISION", thread_id=thread_id, decision="build_itinerary", tool_calls=calls)
                 response = AgentResponse(
                     type="itinerary",
                     content=f"我已经为你生成了 {plan.destination} 的旅行计划。你可以继续告诉我想调整哪一天。",
@@ -178,6 +195,7 @@ class MockTravelAgent:
             }
         )
         self.checkpointer.save(thread_id, state)
+        log_event(logger, "MOCK_AGENT_STATE_SAVED", thread_id=thread_id, response_type=response.type, has_plan=bool(response.plan))
         return response
 
     def get_state(self, config: dict[str, Any]) -> dict[str, Any]:
@@ -189,6 +207,7 @@ def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever):
     # STUDENT TODO 2:
     # 尝试替换模型、系统提示词或工具列表，观察 Agent 行为变化。
     if settings.mock_mode or settings.llm_mock_mode or not settings.openai_api_key:
+        log_event(logger, "AGENT_BUILD", mode="mock", reason="mock_mode_or_missing_key")
         # Mock agent stores its compact demo state through the same SQLite file.
         # The official SqliteSaver is reserved for the real LangGraph path below.
         if not hasattr(checkpointer, "load"):
@@ -203,8 +222,8 @@ def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever):
         model_kwargs = {"model": settings.model_name, "api_key": settings.openai_api_key, "temperature": 0.2}
         if settings.openai_base_url:
             model_kwargs["base_url"] = settings.openai_base_url
-        model = ChatOpenAI(**model_kwargs)
-        return create_agent(
+        model = ChatOpenAI(**model_kwargs, extra_body={"enable_thinking":False})
+        agent = create_agent(
             model=model,
             tools=travel_tools(),
             system_prompt=SYSTEM_PROMPT,
@@ -212,6 +231,9 @@ def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever):
             checkpointer=checkpointer,
             name="tripmate_travel_agent",
         )
+        log_event(logger, "AGENT_BUILD", mode="real", model=settings.model_name, tools=[tool.name for tool in travel_tools()])
+        return agent
     except Exception:
         # The app remains usable in classroom environments where the provider package or credentials are incomplete.
+        log_event(logger, "AGENT_BUILD_FALLBACK", reason="real_agent_initialization_failed")
         return MockTravelAgent(checkpointer, retriever)

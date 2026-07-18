@@ -25,6 +25,7 @@ def _as_list(value: str | None) -> list[str]:
 class Settings:
     app_name: str = os.getenv("APP_NAME", "TripMate 智能旅行规划助手")
     app_env: str = os.getenv("APP_ENV", "development")
+    log_level: str = os.getenv("LOG_LEVEL", "INFO").upper()
     mock_mode: bool = _as_bool(os.getenv("MOCK_MODE"), True)
     llm_mock_mode: bool = _as_bool(os.getenv("LLM_MOCK_MODE"), False)
     model_name: str = os.getenv("MODEL_NAME", "gpt-4o-mini")

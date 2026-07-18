@@ -1,5 +1,7 @@
 # TripMate 后端
 
+完整的项目背景、代码结构、学生任务和验收标准见：[学生项目说明文档](../学生项目说明文档.md)。
+
 ## 启动
 
 ```powershell
@@ -12,6 +14,30 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 默认 `MOCK_MODE=true`，不需要天气、景点等外部 API。配置 `OPENAI_API_KEY` 并关闭 Mock 后，Agent 可以切换到真实模型。
+
+## 日志
+
+日志默认输出到终端，使用 `LOG_LEVEL` 控制级别：
+
+```env
+LOG_LEVEL=INFO
+```
+
+课堂中可以重点观察这些事件标签：
+
+```text
+[AGENT_INPUT]                 用户输入和 thread_id
+[AGENT_DECISION]              Agent 追问、生成或修改计划的决策
+[AGENT_RAW_OUTPUT]            模型/Graph 原始返回结构
+[AGENT_OUTPUT]                规范化后的响应类型、工具和耗时
+[TOOL_CALL] / [TOOL_RESULT]   工具参数和结果摘要
+[RAG_SEARCH] / [RAG_RETRIEVE_CONTEXT]
+                               检索问题、命中文档和上下文长度
+[CHECKPOINT_LOAD] / [CHECKPOINT_SAVE]
+                               会话状态读写
+```
+
+日志会自动截断长文本，不打印 API Key。若要课堂上观察更多底层细节，可以设置 `LOG_LEVEL=DEBUG`。
 
 ## 学生 TODO
 
