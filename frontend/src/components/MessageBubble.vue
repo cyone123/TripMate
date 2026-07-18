@@ -1,5 +1,7 @@
 <script setup>
-// STUDENT TODO 4：可以根据 response_type 增加“追问”和“行程已更新”等视觉标记。
+// STUDENT TODO 6（展示部分）：根据 response_type 区分普通回答、追问和行程结果。
+// 建议增加“正在了解你的偏好”“行程已生成”“行程已更新”等视觉提示，
+// 但不要只用颜色区分状态，文字或图标也应能表达状态含义。
 defineProps({
   message: { type: Object, required: true },
 })

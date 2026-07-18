@@ -4,6 +4,21 @@ from app.agent.checkpointer import FallbackSqliteCheckpointer
 from app.agent.graph import MockTravelAgent
 
 
+# STUDENT TODO 8：补充测试
+#
+# 任务目标：用可重复的测试证明 Agent、Tool、Memory、RAG 或结构化输出没有被改坏。
+#
+# 至少新增一项测试：
+# 1. 缺少信息时返回 question；
+# 2. 完整需求可以返回 itinerary；
+# 3. 第二轮消息可以修改已有计划；
+# 4. 不同 thread_id 之间不会共享状态；
+# 5. 新增 TravelPlan 字段可以被正确解析；
+# 6. 新增或修改的 Tool 返回稳定结构。
+#
+# 运行方式：在 backend 目录执行 pytest -q。
+
+
 class StubRetriever:
     def retrieve(self, query: str, top_k: int = 3) -> str:
         return "杭州适合慢行，热门景点需要预留休息时间。"

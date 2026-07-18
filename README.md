@@ -4,6 +4,8 @@
 
 学生请先阅读：[学生项目说明文档](./学生项目说明文档.md)。
 
+教师参考答案见：[学生项目任务参考答案](./学生项目任务参考答案.md)。
+
 项目中 Checkpointer 负责 Agent 的多轮记忆；SQLite 的 `session_messages` 表负责前端历史展示，避免依赖 LangGraph 内部 `AIMessage.content` 的具体格式。
 
 ## 项目结构
@@ -12,6 +14,12 @@
 backend/    FastAPI、SQLite、Agent、Tool、RAG
 frontend/   Vue 3 会话界面、聊天区、行程卡片
 ```
+
+<!--
+STUDENT TODO 0 (必做)：先完成项目启动和结构阅读。
+请按学生项目说明文档启动 backend 和 frontend，访问 /api/health，完成一次创建会话、发送消息、刷新页面和切换会话的操作。
+完成后，你应该能够指出 Vue、FastAPI、Agent、Tool、RAG 和 Checkpointer 分别位于哪些目录。
+-->
 
 ## 快速运行
 

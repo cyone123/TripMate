@@ -1,5 +1,15 @@
 <script setup>
-// STUDENT TODO 5：尝试增加交通、餐饮或天气字段，并观察组件拆分方式。
+// STUDENT TODO 7：完善每日行程卡片
+//
+// 任务目标：把 TravelPlan.days 中的数据转换成清晰、可读、可扩展的 Vue 组件。
+//
+// 基础要求：
+// 1. 正确展示 day、title、time、name、description、duration 和 estimated_cost；
+// 2. 处理字段为空、items 为空或新增字段不存在的情况；
+// 3. 可以增加天气、交通、餐饮或预约提示；
+// 4. 保证桌面端和手机端都能阅读，不因为字段变长产生横向溢出。
+//
+// 验收方式：修改一个 TravelPlan 字段后，确认后端、API 和此组件能够完整联动。
 defineProps({
   day: { type: Object, required: true },
 })

@@ -2,6 +2,18 @@ import { computed, ref } from 'vue'
 import { createSession, deleteSession, listSessions } from '../api/sessions'
 import { listMessages, sendMessage as sendMessageRequest } from '../api/messages'
 
+// STUDENT TODO 6：完成前端消息状态
+//
+// 任务目标：理解 Vue 组合式 API 如何管理会话、消息、行程、加载和错误状态。
+//
+// 请完成或验证以下行为：
+// 1. 发送消息时先展示用户消息，请求期间禁用发送按钮；
+// 2. 请求成功后追加助手消息，并在有 plan 时更新 currentPlan；
+// 3. 请求失败时展示错误，并移除没有真正发送成功的乐观消息；
+// 4. 切换会话时重新加载对应历史消息和最近的行程；
+// 5. 不要把不同会话的 messages 或 currentPlan 混用。
+//
+// 验收方式：分别测试发送、失败重试、会话切换和浏览器刷新。
 export function useTravelSession() {
   const sessions = ref([])
   const activeSessionId = ref(null)

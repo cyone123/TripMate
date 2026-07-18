@@ -204,8 +204,17 @@ class MockTravelAgent:
 
 
 def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever):
-    # STUDENT TODO 2:
-    # 尝试替换模型、系统提示词或工具列表，观察 Agent 行为变化。
+    # STUDENT TODO 3 (必做)：完成 Agent Graph 配置
+    #
+    # 任务目标：理解模型、系统提示词、工具和 Checkpointer 如何组合成一个 Agent。
+    #
+    # 请完成或验证以下内容：
+    # 1. 找到模型、SYSTEM_PROMPT、travel_tools() 和 checkpointer 的接入位置；
+    # 2. 尝试注册一个新增工具，或增加一个明确的预算/体力约束；
+    # 3. 保留 checkpointer=checkpointer；
+    # 4. 保证每次请求继续使用 API 层传入的 session_id 对应的 thread_id，不能写死。
+    #
+    # 验收方式：创建两个会话，分别规划不同目的地，验证两边的记忆不会串线。
     if settings.mock_mode or settings.llm_mock_mode or not settings.openai_api_key:
         log_event(logger, "AGENT_BUILD", mode="mock", reason="mock_mode_or_missing_key")
         # Mock agent stores its compact demo state through the same SQLite file.

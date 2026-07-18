@@ -12,8 +12,9 @@ npm run dev
 
 ## 学生 TODO
 
-适合课堂练习的前端任务位于：
+前端相关 TODO 对应学生说明文档中的任务 6 和任务 7：
 
-- `src/composables/useTravelSession.js`：发送消息和状态更新；
-- `src/components/MessageBubble.vue`：响应类型展示；
-- `src/components/ItineraryDayCard.vue`：行程字段绑定。
+- -TODO 6：`src/composables/useTravelSession.js` 和 `src/components/MessageBubble.vue`，完成消息、加载、错误和响应类型状态；
+- -TODO 7：`src/components/ItineraryDayCard.vue`，完成每日行程字段绑定和扩展展示。
+
+任务 0～5、8 位于后端或项目根目录，具体说明见根目录的学生项目说明文档。

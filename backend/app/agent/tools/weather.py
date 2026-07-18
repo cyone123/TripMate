@@ -50,7 +50,7 @@ def get_weather_data(destination: str, date_range: str = "未来 3 天") -> dict
 
 @tool
 def get_weather(destination: str, date_range: str = "未来 3 天") -> dict:
-    # STUDENT TODO 3:
-    # 可将这里替换为真实天气 API，并保持返回字段结构不变。
+    # 任务 2 的工具扩展提示：如果接入真实天气 API，仍需保持统一返回字段，
+    # 并在远程服务失败时保留本地 Mock 回退。
     """查询旅行目的地在指定日期范围内的天气和出行建议。"""
     return get_weather_data(destination, date_range)

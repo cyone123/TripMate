@@ -41,11 +41,18 @@ LOG_LEVEL=INFO
 
 ## 学生 TODO
 
-核心任务位于：
+代码中的 TODO 已按照学生说明文档编号：
 
-- `app/agent/prompts.py`
-- `app/agent/graph.py`
-- `app/agent/tools/`
-- `app/schemas/itinerary.py`
+| TODO | 对应任务 | 主要位置 |
+|---|---|---|
+| 0 | 启动并理解模板 | 根目录 README |
+| 1 | 修改系统提示词 | `app/agent/prompts.py` |
+| 2 | 理解并扩展旅行工具 | `app/agent/tools/` |
+| 3 | 完成 Agent Graph 配置 | `app/agent/graph.py` |
+| 4 | 完善结构化输出 | `app/schemas/itinerary.py` |
+| 5 | 理解和验证 RAG | `app/agent/rag/`、`data/knowledge/` |
+| 6 | 完成前端消息状态 | `frontend/src/composables/`、`MessageBubble.vue` |
+| 7 | 完善每日行程卡片 | `frontend/src/components/ItineraryDayCard.vue` |
+| 8 | 补充测试 | `tests/` |
 
-教师参考实现已经保留，学生可以先阅读 TODO 注释，再尝试修改提示词、工具和行程输出。
+教师参考实现已经保留。请先阅读 TODO 旁边的任务说明，再逐项修改和测试。
