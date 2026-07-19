@@ -26,7 +26,7 @@ class EmbeddingProvider:
         }
         if app_settings.embedding_base_url:
             kwargs["base_url"] = app_settings.embedding_base_url
-        self.client = OpenAIEmbeddings(**kwargs)
+        self.client = OpenAIEmbeddings(**kwargs, check_embedding_ctx_length=False)
         self.model_name = app_settings.embedding_model
         log_event(logger, "EMBEDDING_PROVIDER_READY", model=self.model_name)
 

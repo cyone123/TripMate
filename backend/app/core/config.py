@@ -27,9 +27,9 @@ class Settings:
     embedding_api_key: str = os.getenv("EMBEDDING_API_KEY", os.getenv("OPENAI_API_KEY", ""))
     embedding_base_url: str = os.getenv("EMBEDDING_BASE_URL", os.getenv("OPENAI_BASE_URL", ""))
     travel_api_key: str = os.getenv("TRAVEL_API_KEY", "")
-    weather_api_url: str = os.getenv("WEATHER_API_URL", "")
-    attractions_api_url: str = os.getenv("ATTRACTIONS_API_URL", "")
-    transport_api_url: str = os.getenv("TRANSPORT_API_URL", "")
+    weather_api_url: str = os.getenv("WEATHER_API_URL") or "https://restapi.amap.com/v3/weather/weatherInfo"
+    attractions_api_url: str = os.getenv("ATTRACTIONS_API_URL") or "https://restapi.amap.com/v5/place/text"
+    transport_api_url: str = os.getenv("TRANSPORT_API_URL") or "https://restapi.amap.com/v5/direction/driving"
     cors_origins: list[str] = field(
         default_factory=lambda: _as_list(os.getenv("CORS_ORIGINS", "http://localhost:5173"))
     )
