@@ -13,23 +13,19 @@ Copy-Item .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-默认 `MOCK_MODE=true`，不需要天气、景点等外部 API。配置 `OPENAI_API_KEY` 并关闭 Mock 后，Agent 可以切换到真实模型。
-
-## Embedding 模式
-
-Embedding 同样支持两种模式：
+Agent、Embedding、天气、景点和交通工具均使用真实服务。启动前请配置以下环境变量：
 
 ```env
-# 跟随 MOCK_MODE；真实模型模式下会使用 OpenAIEmbeddings
-EMBEDDING_MOCK_MODE=
+OPENAI_API_KEY=...
 EMBEDDING_MODEL=text-embedding-3-small
-EMBEDDING_API_KEY=
+EMBEDDING_API_KEY=...
 EMBEDDING_BASE_URL=
+WEATHER_API_URL=...
+ATTRACTIONS_API_URL=...
+TRANSPORT_API_URL=...
 ```
 
-Mock 模式使用本地 96 维确定性向量；真实模式使用配置的 OpenAI-compatible Embedding API。两种模式分别写入 `travel_knowledge_mock` 和 `travel_knowledge_real` collection，避免向量维度混用。
-
-真实 Agent 会额外注册 `retrieve_travel_knowledge` Tool。模型决定调用该工具后，Chroma 返回的文档会作为 `ToolMessage` 追加到当前 Agent 状态，模型再基于历史消息和检索结果生成最终回答。
+Agent 注册 `retrieve_travel_knowledge` Tool。模型决定调用该工具后，Chroma 返回的文档会作为 `ToolMessage` 追加到当前 Agent 状态，模型再基于历史消息和检索结果生成最终回答。
 
 ## 日志
 
@@ -49,8 +45,8 @@ LOG_LEVEL=INFO
 [TOOL_CALL] / [TOOL_RESULT]   工具参数和结果摘要
 [RAG_SEARCH] / [RAG_RETRIEVE_CONTEXT]
                                检索问题、命中文档和上下文长度
-[CHECKPOINT_LOAD] / [CHECKPOINT_SAVE]
-                               会话状态读写
+[CHECKPOINT_READY] / [CHECKPOINT_CLOSED]
+                               SQLite Checkpointer 生命周期
 ```
 
 日志会自动截断长文本，不打印 API Key。若要课堂上观察更多底层细节，可以设置 `LOG_LEVEL=DEBUG`。

@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from app.core.logging import get_logger, log_event
+from app.core.config import settings as default_settings
 from app.agent.rag.vector_store import ChromaKnowledgeStore
 
 
@@ -22,8 +23,8 @@ logger = get_logger(__name__)
 #
 # 验收方式：查看后端日志中的 RAG_SEARCH 和 RAG_RETRIEVE_CONTEXT 事件。
 class KnowledgeRetriever:
-    def __init__(self, chroma_path: Path, knowledge_path: Path):
-        self.store = ChromaKnowledgeStore(chroma_path, knowledge_path)
+    def __init__(self, chroma_path: Path, knowledge_path: Path, app_settings=default_settings):
+        self.store = ChromaKnowledgeStore(chroma_path, knowledge_path, app_settings)
 
     def retrieve(self, query: str, top_k: int = 3) -> str:
         results = self.store.search(query, top_k=top_k)

@@ -9,6 +9,5 @@ def health(request: Request):
     return {
         "status": "ok",
         "service": settings.app_name,
-        "mock_mode": settings.mock_mode,
         "checkpointer": type(request.app.state.checkpointer).__name__,
     }

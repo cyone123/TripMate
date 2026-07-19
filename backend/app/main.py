@@ -21,7 +21,7 @@ configure_logging()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    log_event(logger, "APP_STARTUP", app_env=settings.app_env, mock_mode=settings.mock_mode, log_level=settings.log_level)
+    log_event(logger, "APP_STARTUP", app_env=settings.app_env, log_level=settings.log_level)
     ensure_runtime_dirs()
     init_db()
     retriever = KnowledgeRetriever(settings.chroma_path, settings.knowledge_path)

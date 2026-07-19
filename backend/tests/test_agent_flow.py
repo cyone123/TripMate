@@ -1,63 +1,53 @@
-from __future__ import annotations
+from types import SimpleNamespace
 
-from app.agent.checkpointer import FallbackSqliteCheckpointer
-from app.agent.graph import MockTravelAgent
+import pytest
 
-
-# STUDENT TODO 8：补充测试
-#
-# 任务目标：用可重复的测试证明 Agent、Tool、Memory、RAG 或结构化输出没有被改坏。
-#
-# 至少新增一项测试：
-# 1. 缺少信息时返回 question；
-# 2. 完整需求可以返回 itinerary；
-# 3. 第二轮消息可以修改已有计划；
-# 4. 不同 thread_id 之间不会共享状态；
-# 5. 新增 TravelPlan 字段可以被正确解析；
-# 6. 新增或修改的 Tool 返回稳定结构。
-#
-# 运行方式：在 backend 目录执行 pytest -q。
+from app.agent.graph import build_agent
 
 
 class StubRetriever:
     def retrieve(self, query: str, top_k: int = 3) -> str:
-        return "杭州适合慢行，热门景点需要预留休息时间。"
+        return f"知识库结果：{query}"
 
 
-def test_mock_agent_asks_for_missing_information(tmp_path):
-    agent = MockTravelAgent(FallbackSqliteCheckpointer(tmp_path / "checkpoints.db"), StubRetriever())
-    response = agent.invoke(
-        {"messages": [{"role": "user", "content": "我想去杭州玩"}]},
-        config={"configurable": {"thread_id": "session-1"}},
+def test_agent_requires_provider_credentials():
+    settings = SimpleNamespace(openai_api_key="", model_name="gpt-test", openai_base_url="")
+    with pytest.raises(RuntimeError, match="OPENAI_API_KEY"):
+        build_agent(settings, object(), StubRetriever())
+
+
+def test_agent_is_built_with_real_model_and_tools(monkeypatch):
+    calls = {}
+
+    class StubModel:
+        pass
+
+    def make_model(**kwargs):
+        calls["model_kwargs"] = kwargs
+        return StubModel()
+
+    def make_agent(**kwargs):
+        calls["agent_kwargs"] = kwargs
+        return kwargs
+
+    monkeypatch.setattr("app.agent.graph.ChatOpenAI", make_model)
+    monkeypatch.setattr("app.agent.graph.create_agent", make_agent)
+    settings = SimpleNamespace(
+        openai_api_key="provider-key",
+        model_name="gpt-test",
+        openai_base_url="https://provider.example/v1",
     )
-    assert response.type == "question"
-    assert "几天" in response.content
+    checkpointer = object()
 
+    result = build_agent(settings, checkpointer, StubRetriever())
 
-def test_mock_agent_generates_and_updates_itinerary(tmp_path):
-    checkpointer = FallbackSqliteCheckpointer(tmp_path / "checkpoints.db")
-    agent = MockTravelAgent(checkpointer, StubRetriever())
-    config = {"configurable": {"thread_id": "session-2"}}
-    result = agent.invoke(
-        {"messages": [{"role": "user", "content": "我想从上海去杭州玩3天，预算4000元，喜欢人文景点"}]},
-        config=config,
-    )
-    assert result.type == "itinerary"
-    assert result.plan is not None
-    assert len(result.plan.days) == 3
-
-    updated = agent.invoke(
-        {"messages": [{"role": "user", "content": "第二天不要安排博物馆，换成轻松一点的路线"}]},
-        config=config,
-    )
-    assert updated.type == "itinerary"
-    assert updated.plan is not None
-    assert "根据你的要求" in updated.content
-
-
-def test_checkpoint_survives_new_instance(tmp_path):
-    path = tmp_path / "checkpoints.db"
-    first = FallbackSqliteCheckpointer(path)
-    first.save("persisted", {"messages": [{"role": "user", "content": "hello"}], "plan": None, "profile": {}})
-    second = FallbackSqliteCheckpointer(path)
-    assert second.load("persisted")["messages"][0]["content"] == "hello"
+    assert result is calls["agent_kwargs"]
+    assert calls["model_kwargs"]["api_key"] == "provider-key"
+    assert calls["model_kwargs"]["base_url"] == "https://provider.example/v1"
+    assert calls["agent_kwargs"]["checkpointer"] is checkpointer
+    assert {tool.name for tool in calls["agent_kwargs"]["tools"]} == {
+        "get_weather",
+        "search_attractions",
+        "estimate_transport",
+        "retrieve_travel_knowledge",
+    }

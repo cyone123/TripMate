@@ -27,7 +27,7 @@ class ItineraryDay(BaseModel):
 # 请完成以下任务：
 # 1. 阅读 TravelPlan、ItineraryDay、ItineraryItem 的字段和校验；
 # 2. 为至少一个字段增加合理的约束，或增加 weather_note、transport_note 等字段；
-# 3. 同步检查 Mock Agent、真实 Agent Prompt 和 Vue 行程组件；
+# 3. 同步检查 Agent Prompt 和 Vue 行程组件；
 # 4. 为新增字段补充一个解析或接口测试。
 #
 # 注意：不能只改这里。任何新增字段都必须完成“后端生成 -> API 返回 -> 前端展示”的完整链路。

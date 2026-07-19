@@ -44,7 +44,7 @@ npm run dev
 
 浏览器访问 `http://localhost:5173`。
 
-默认使用 `MOCK_MODE=true`，不需要真实天气、景点或交通 API。后端健康检查位于 `http://localhost:8000/api/health`。
+运行前请在 `backend/.env` 配置大模型、Embedding、天气、景点和交通服务；后端健康检查位于 `http://localhost:8000/api/health`。
 
 ## 学生核心任务
 

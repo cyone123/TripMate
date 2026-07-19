@@ -11,12 +11,6 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BACKEND_DIR / ".env")
 
 
-def _as_bool(value: str | None, default: bool = False) -> bool:
-    if value is None or not value.strip():
-        return default
-    return value.strip().lower() in {"1", "true", "yes", "y", "on"}
-
-
 def _as_list(value: str | None) -> list[str]:
     return [item.strip() for item in (value or "").split(",") if item.strip()]
 
@@ -26,18 +20,12 @@ class Settings:
     app_name: str = os.getenv("APP_NAME", "TripMate 智能旅行规划助手")
     app_env: str = os.getenv("APP_ENV", "development")
     log_level: str = os.getenv("LOG_LEVEL", "INFO").upper()
-    mock_mode: bool = _as_bool(os.getenv("MOCK_MODE"), True)
-    llm_mock_mode: bool = _as_bool(os.getenv("LLM_MOCK_MODE"), False)
     model_name: str = os.getenv("MODEL_NAME", "gpt-4o-mini")
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
     openai_base_url: str = os.getenv("OPENAI_BASE_URL", "")
     embedding_model: str = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
     embedding_api_key: str = os.getenv("EMBEDDING_API_KEY", os.getenv("OPENAI_API_KEY", ""))
     embedding_base_url: str = os.getenv("EMBEDDING_BASE_URL", os.getenv("OPENAI_BASE_URL", ""))
-    embedding_mock_mode: bool = _as_bool(
-        os.getenv("EMBEDDING_MOCK_MODE"),
-        _as_bool(os.getenv("MOCK_MODE"), True),
-    )
     travel_api_key: str = os.getenv("TRAVEL_API_KEY", "")
     weather_api_url: str = os.getenv("WEATHER_API_URL", "")
     attractions_api_url: str = os.getenv("ATTRACTIONS_API_URL", "")

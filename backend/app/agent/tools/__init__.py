@@ -10,7 +10,7 @@ from app.agent.tools.weather import get_weather, get_weather_data
 #
 # 基础要求：
 # 1. 阅读 weather、attractions、transport 三个工具；
-# 2. 至少修改一个工具的返回字段、筛选规则或 Mock 数据；
+# 2. 至少修改一个工具的返回字段、筛选规则或真实服务参数；
 # 3. 保证工具返回结构稳定，并为修改补充一个测试；
 # 4. 确保 Agent 最终仍能调用至少两个工具。
 #
