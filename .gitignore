@@ -1,3 +1,5 @@
+.vscode/
+.idea/
 backend/.env
 backend/.venv/
 backend/data/*.db

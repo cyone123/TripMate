@@ -28,8 +28,7 @@ def get_weather_data(destination: str, date_range: str = "未来 3 天") -> dict
 
             response = httpx.get(
                 settings.weather_api_url,
-                params={"destination": destination, "date_range": date_range},
-                headers={"Authorization": f"Bearer {settings.travel_api_key}"} if settings.travel_api_key else {},
+                params={"key": "4dbfa636e7e133b5a5d68e9d8ad09061", "city": date_range},
                 timeout=8,
             )
             response.raise_for_status()
