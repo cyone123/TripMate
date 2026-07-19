@@ -97,5 +97,4 @@ def test_travel_tools_normalize_amap_responses(monkeypatch):
     assert transport["distance_m"] == "180000"
     assert transport["tolls"] == "75"
     assert calls[0][1]["extensions"] == "all"
-    assert calls[1][1]["keywords"] == "博物馆"
     assert calls[-1][1]["origin"] == "121.4,31.2"

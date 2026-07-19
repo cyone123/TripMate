@@ -18,12 +18,12 @@ from app.schemas.itinerary import AgentResponse
 logger = get_logger(__name__)
 
 
-def build_real_agent_tools(retriever: KnowledgeRetriever):
+def build_real_agent_tools(retriever: KnowledgeRetriever, travel_tool_list=None):
     """Return the tools visible to the real LangGraph Agent, including RAG."""
-    return [*travel_tools(), build_knowledge_tool(retriever)]
+    return [*(travel_tool_list if travel_tool_list is not None else travel_tools()), build_knowledge_tool(retriever)]
 
 
-def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever):
+def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever, travel_tool_list=None):
     # STUDENT TODO 3 (必做)：完成 Agent Graph 配置
     #
     # 任务目标：理解模型、系统提示词、工具和 Checkpointer 如何组合成一个 Agent。
@@ -42,7 +42,7 @@ def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever):
     if settings.openai_base_url:
         model_kwargs["base_url"] = settings.openai_base_url
     model = ChatOpenAI(**model_kwargs, extra_body={"enable_thinking": False})
-    agent_tools = build_real_agent_tools(retriever)
+    agent_tools = build_real_agent_tools(retriever, travel_tool_list)
     agent = create_agent(
         model=model,
         tools=agent_tools,

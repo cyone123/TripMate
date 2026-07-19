@@ -27,6 +27,8 @@ class Settings:
     embedding_api_key: str = os.getenv("EMBEDDING_API_KEY", os.getenv("OPENAI_API_KEY", ""))
     embedding_base_url: str = os.getenv("EMBEDDING_BASE_URL", os.getenv("OPENAI_BASE_URL", ""))
     travel_api_key: str = os.getenv("TRAVEL_API_KEY", "")
+    travel_tool_provider: str = os.getenv("TRAVEL_TOOL_PROVIDER", "api")
+    amap_mcp_url: str = os.getenv("AMAP_MCP_URL", "https://mcp.amap.com/mcp")
     weather_api_url: str = os.getenv("WEATHER_API_URL") or "https://restapi.amap.com/v3/weather/weatherInfo"
     attractions_api_url: str = os.getenv("ATTRACTIONS_API_URL") or "https://restapi.amap.com/v5/place/text"
     transport_api_url: str = os.getenv("TRANSPORT_API_URL") or "https://restapi.amap.com/v5/direction/driving"
