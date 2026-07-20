@@ -1,3 +1,5 @@
+import asyncio
+
 from app.schemas.itinerary import AgentResponse
 from app.schemas.session import SessionCreate
 from app.services.agent_service import AgentService
@@ -6,6 +8,9 @@ from app.services.session_service import create_session
 
 class FakeStructuredAgent:
     def invoke(self, payload, config):
+        raise AssertionError("AgentService must not use sync invocation")
+
+    async def ainvoke(self, payload, config):
         return {
             "messages": [
                 {"role": "user", "content": payload["messages"][-1]["content"]},
@@ -24,8 +29,12 @@ def test_structured_response_is_projected_for_history(tmp_path, monkeypatch):
     init_db()
     session = create_session(SessionCreate(title="投影测试"))
     service = AgentService(FakeStructuredAgent(), object())
-    service.send_message(session.id, "杭州两天")
-    history = service.history(session.id)
+
+    async def exercise_service():
+        await service.send_message(session.id, "杭州两天")
+        return await service.history(session.id)
+
+    history = asyncio.run(exercise_service())
     assert [item.role for item in history] == ["user", "assistant"]
     assert history[-1].content == "请告诉我预算。"
     assert history[-1].response_type == "question"

@@ -33,12 +33,12 @@ class AgentService:
         self.checkpointer = checkpointer
         self.max_history = max_history
 
-    def send_message(self, session_id: int, content: str) -> MessageResponse:
+    async def send_message(self, session_id: int, content: str) -> MessageResponse:
         if get_session(session_id) is None:
             raise ValueError("SESSION_NOT_FOUND")
         started = time.perf_counter()
         log_event(logger, "AGENT_INPUT", session_id=session_id, thread_id=session_id, content=content)
-        self._ensure_projection(session_id)
+        await self._ensure_projection(session_id)
         user_message_id = str(uuid.uuid4())
         message_store.save_message(
             session_id,
@@ -47,7 +47,10 @@ class AgentService:
             message_id=user_message_id,
         )
         try:
-            raw = self.agent.invoke({"messages": [{"role": "user", "content": content}]}, config=_config(session_id))
+            raw = await self.agent.ainvoke(
+                {"messages": [{"role": "user", "content": content}]},
+                config=_config(session_id),
+            )
             log_event(
                 logger,
                 "AGENT_RAW_OUTPUT",
@@ -87,19 +90,19 @@ class AgentService:
             session_id=session_id,
         )
 
-    def history(self, session_id: int) -> list[HistoryMessage]:
+    async def history(self, session_id: int) -> list[HistoryMessage]:
         if get_session(session_id) is None:
             raise ValueError("SESSION_NOT_FOUND")
-        self._ensure_projection(session_id)
+        await self._ensure_projection(session_id)
         messages = message_store.list_messages(session_id, self.max_history)
         log_event(logger, "HISTORY_READ", session_id=session_id, message_count=len(messages))
         return messages
 
-    def _ensure_projection(self, session_id: int) -> None:
+    async def _ensure_projection(self, session_id: int) -> None:
         if message_store.has_messages(session_id):
             return
         log_event(logger, "HISTORY_BACKFILL_START", session_id=session_id)
-        legacy = self._reconstruct_legacy_history(session_id)
+        legacy = await self._reconstruct_legacy_history(session_id)
         for item in legacy:
             message_store.save_message(
                 session_id,
@@ -111,64 +114,27 @@ class AgentService:
             )
         log_event(logger, "HISTORY_BACKFILL_DONE", session_id=session_id, message_count=len(legacy))
 
-    def _reconstruct_legacy_history(self, session_id: int) -> list[HistoryMessage]:
+    async def _reconstruct_legacy_history(self, session_id: int) -> list[HistoryMessage]:
         """Backfill UI history from old LangGraph checkpoints created before session_messages."""
-        if hasattr(self.checkpointer, "list"):
-            checkpoints = list(self.checkpointer.list(_config(session_id), limit=1000))
+        if hasattr(self.checkpointer, "alist"):
+            checkpoints = [
+                checkpoint
+                async for checkpoint in self.checkpointer.alist(
+                    _config(session_id), limit=1000
+                )
+            ]
             log_event(logger, "CHECKPOINT_HISTORY_SCAN", session_id=session_id, checkpoint_count=len(checkpoints))
             checkpoints.reverse()
-            result: list[HistoryMessage] = []
-            seen_messages: set[tuple] = set()
-            seen_structured: set[str] = set()
-            for checkpoint in checkpoints:
-                values = checkpoint.checkpoint.get("channel_values", {})
-                for message in values.get("messages", []):
-                    role = {"human": "user", "ai": "assistant"}.get(
-                        getattr(message, "type", ""), ""
-                    )
-                    if role not in {"user", "assistant"}:
-                        continue
-                    content = _message_content(message)
-                    signature = (
-                        role,
-                        getattr(message, "id", None),
-                        content,
-                    )
-                    if signature in seen_messages:
-                        continue
-                    seen_messages.add(signature)
-                    if content.strip():
-                        result.append(
-                            HistoryMessage(
-                                id=f"legacy-{session_id}-{len(result)}",
-                                role=role,
-                                content=content,
-                            )
-                        )
+            return self._project_checkpoints(session_id, checkpoints)
+        if hasattr(self.checkpointer, "list"):
+            checkpoints = list(
+                self.checkpointer.list(_config(session_id), limit=1000)
+            )
+            log_event(logger, "CHECKPOINT_HISTORY_SCAN", session_id=session_id, checkpoint_count=len(checkpoints))
+            checkpoints.reverse()
+            return self._project_checkpoints(session_id, checkpoints)
 
-                structured = values.get("structured_response")
-                if structured is not None:
-                    try:
-                        response = parse_agent_response({"structured_response": structured})
-                    except Exception:
-                        continue
-                    fingerprint = json.dumps(response.model_dump(), ensure_ascii=False, sort_keys=True)
-                    if fingerprint in seen_structured:
-                        continue
-                    seen_structured.add(fingerprint)
-                    result.append(
-                        HistoryMessage(
-                            id=f"legacy-{session_id}-{len(result)}",
-                            role="assistant",
-                            content=response.content,
-                            response_type=response.type,
-                            plan=response.plan,
-                        )
-                    )
-            log_event(logger, "CHECKPOINT_HISTORY_RECONSTRUCTED", session_id=session_id, message_count=len(result))
-            return result
-
-        state = self._read_state(session_id)
+        state = await self._read_state(session_id)
         messages = state.get("messages", []) if isinstance(state, dict) else []
         latest_plan = None
         structured_response = state.get("structured_response") if isinstance(state, dict) else None
@@ -201,18 +167,27 @@ class AgentService:
                 result.append(HistoryMessage(id=f"{session_id}-{index}", role=role, content=_message_content(message)))
         return result
 
-    def delete_thread(self, session_id: int) -> None:
+    async def delete_thread(self, session_id: int) -> None:
         thread_id = str(session_id)
         target = getattr(self.agent, "checkpointer", self.checkpointer)
-        if hasattr(target, "delete_thread"):
+        if hasattr(target, "adelete_thread"):
+            await target.adelete_thread(thread_id)
+        elif hasattr(target, "delete_thread"):
             target.delete_thread(thread_id)
         elif hasattr(target, "delete_for_thread"):
             target.delete_for_thread(thread_id)
         log_event(logger, "AGENT_THREAD_DELETE", session_id=session_id, thread_id=thread_id)
 
-    def _read_state(self, session_id: int) -> dict[str, Any]:
+    async def _read_state(self, session_id: int) -> dict[str, Any]:
         config = _config(session_id)
-        if hasattr(self.agent, "get_state"):
+        if hasattr(self.agent, "aget_state"):
+            state = await self.agent.aget_state(config)
+            if isinstance(state, dict):
+                return state
+            values = getattr(state, "values", None)
+            if isinstance(values, dict):
+                return values
+        elif hasattr(self.agent, "get_state"):
             state = self.agent.get_state(config)
             if isinstance(state, dict):
                 return state
@@ -222,6 +197,61 @@ class AgentService:
         if hasattr(self.checkpointer, "load"):
             return self.checkpointer.load(str(session_id))
         return {}
+
+    def _project_checkpoints(self, session_id: int, checkpoints: list[Any]) -> list[HistoryMessage]:
+        result: list[HistoryMessage] = []
+        seen_messages: set[tuple] = set()
+        seen_structured: set[str] = set()
+        for checkpoint in checkpoints:
+            values = checkpoint.checkpoint.get("channel_values", {})
+            for message in values.get("messages", []):
+                role = {"human": "user", "ai": "assistant"}.get(
+                    getattr(message, "type", ""), ""
+                )
+                if role not in {"user", "assistant"}:
+                    continue
+                content = _message_content(message)
+                signature = (role, getattr(message, "id", None), content)
+                if signature in seen_messages:
+                    continue
+                seen_messages.add(signature)
+                if content.strip():
+                    result.append(
+                        HistoryMessage(
+                            id=f"legacy-{session_id}-{len(result)}",
+                            role=role,
+                            content=content,
+                        )
+                    )
+
+            structured = values.get("structured_response")
+            if structured is not None:
+                try:
+                    response = parse_agent_response({"structured_response": structured})
+                except Exception:
+                    continue
+                fingerprint = json.dumps(
+                    response.model_dump(), ensure_ascii=False, sort_keys=True
+                )
+                if fingerprint in seen_structured:
+                    continue
+                seen_structured.add(fingerprint)
+                result.append(
+                    HistoryMessage(
+                        id=f"legacy-{session_id}-{len(result)}",
+                        role="assistant",
+                        content=response.content,
+                        response_type=response.type,
+                        plan=response.plan,
+                    )
+                )
+        log_event(
+            logger,
+            "CHECKPOINT_HISTORY_RECONSTRUCTED",
+            session_id=session_id,
+            message_count=len(result),
+        )
+        return result
 
     def _normalize_response(self, raw: Any) -> AgentResponse:
         return parse_agent_response(raw)

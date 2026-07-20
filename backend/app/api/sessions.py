@@ -18,17 +18,17 @@ def list_sessions():
 
 
 @router.get("/{session_id}", response_model=SessionDetail)
-def get_session(session_id: int, service=Depends(agent_service)):
+async def get_session(session_id: int, service=Depends(agent_service)):
     session = session_service.get_session(session_id)
     if session is None:
         raise HTTPException(status_code=404, detail={"code": "SESSION_NOT_FOUND", "message": "会话不存在。"})
-    session.message_count = len(service.history(session_id))
+    session.message_count = len(await service.history(session_id))
     return session
 
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_session(session_id: int, service=Depends(agent_service)):
+async def delete_session(session_id: int, service=Depends(agent_service)):
     if session_service.get_session(session_id) is None:
         raise HTTPException(status_code=404, detail={"code": "SESSION_NOT_FOUND", "message": "会话不存在。"})
-    service.delete_thread(session_id)
+    await service.delete_thread(session_id)
     session_service.delete_session(session_id)

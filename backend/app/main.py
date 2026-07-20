@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
     init_db()
     retriever = KnowledgeRetriever(settings.chroma_path, settings.knowledge_path)
     travel_provider = await load_travel_tools(settings)
-    with checkpointer_context(settings.checkpoint_db_path) as checkpointer:
+    async with checkpointer_context(settings.checkpoint_db_path) as checkpointer:
         agent = build_agent(settings, checkpointer, retriever, travel_provider.tools)
         app.state.settings = settings
         app.state.checkpointer = checkpointer

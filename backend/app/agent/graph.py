@@ -41,7 +41,7 @@ def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever, trav
     model_kwargs = {"model": settings.model_name, "api_key": settings.openai_api_key, "temperature": 0.2}
     if settings.openai_base_url:
         model_kwargs["base_url"] = settings.openai_base_url
-    model = ChatOpenAI(**model_kwargs, extra_body={"enable_thinking": False})
+    model = ChatOpenAI(**model_kwargs)
     agent_tools = build_real_agent_tools(retriever, travel_tool_list)
     agent = create_agent(
         model=model,
