@@ -20,6 +20,12 @@ npm install
 npm run dev      # http://localhost:5173, proxies to :8000/api
 npm run build
 ```
+Qt desktop frontend (run from `qt-frontend/`):
+```powershell
+pip install -r requirements.txt
+python -m tripmate_qt
+$env:QT_QPA_PLATFORM = "offscreen"; pytest -q
+```
 Config: copy `backend/.env.example` to `backend/.env`. Configure `OPENAI_API_KEY` (and optional `OPENAI_BASE_URL`), embedding credentials, travel service URLs, and Chroma before starting the application.
 
 ## Architecture
@@ -43,10 +49,13 @@ Config: copy `backend/.env.example` to `backend/.env`. Configure `OPENAI_API_KEY
 
 **Frontend layout (`frontend/src/`)** — `views/TravelWorkspace.vue` composes the workspace; `components/` (ChatPanel, MessageBubble, MessageComposer, SessionSidebar, ItineraryPanel, ItineraryDayCard) are reusable; `composables/useTravelSession.js` owns session/message/loading/error state; `api/` wraps fetch. API base is `VITE_API_BASE_URL` (default `http://localhost:8000/api`). Composition API + `<script setup>` throughout.
 
+**Qt desktop (`qt-frontend/tripmate_qt/`)** — `ApiClient` uses asynchronous `QNetworkAccessManager`; `TravelSessionController` owns session/message/plan state and request generations; views render controller signals only. It uses the same public `/api` contract as Vue, never imports backend modules or reads the databases directly. Configure `TRIPMATE_API_BASE_URL`, `TRIPMATE_REQUEST_TIMEOUT_MS`, and `TRIPMATE_THEME` via `qt-frontend/.env` or environment variables.
+
 ## Conventions
 
 - Python: 4-space indent, type hints on public functions, `snake_case` modules/functions, `PascalCase` Pydantic models. Keep route handlers thin; orchestration lives in `services/`.
 - Vue: `<script setup>`, PascalCase component files, camelCase JS vars.
+- Qt: keep widgets free of HTTP/JSON logic; add deterministic tests in `qt-frontend/tests/`. Use `QMainWindow` as the workspace host; apply Fluent theming through `qfluentwidgets` rather than inheriting `FluentWindow`.
 - Log via `log_event(...)` for Agent/tool/RAG/checkpointer events; never log API keys, raw credentials, or unbounded document contents.
 - Tests in `backend/tests/test_*.py` must be deterministic — isolate external providers with test doubles, never call live LLM, embedding, or travel APIs.
 - Don't commit `data/` DBs or Chroma files.
