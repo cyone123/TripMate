@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import time
 import uuid
+from collections.abc import AsyncIterator
 from typing import Any
 
 from app.core.logging import get_logger, log_event
@@ -62,6 +63,76 @@ class AgentService:
         except Exception as error:
             log_event(logger, "AGENT_ERROR", session_id=session_id, error=error)
             raise
+        return self._persist_response(session_id, response, started)
+
+    async def stream_message(self, session_id: int, content: str) -> AsyncIterator[dict[str, Any]]:
+        """Stream tool lifecycle events, then persist and emit the final response.
+
+        LangGraph's v2 event schema is used deliberately here: ``on_tool_start``
+        and ``on_tool_end`` are stable lifecycle events and do not expose provider-
+        specific message chunk shapes to either frontend.
+        """
+        if get_session(session_id) is None:
+            raise ValueError("SESSION_NOT_FOUND")
+        started = time.perf_counter()
+        await self._ensure_projection(session_id)
+        user_message_id = str(uuid.uuid4())
+        message_store.save_message(session_id, role="user", content=content, message_id=user_message_id)
+        yield {"type": "status", "kind": "thinking", "label": "正在分析你的旅行需求"}
+
+        candidate: Any = None
+        try:
+            if hasattr(self.agent, "astream_events"):
+                async for event in self.agent.astream_events(
+                    {"messages": [{"role": "user", "content": content}]},
+                    config=_config(session_id),
+                    version="v2",
+                ):
+                    event_name = event.get("event") if isinstance(event, dict) else None
+                    if event_name == "on_tool_start":
+                        tool = str(event.get("name") or "tool")
+                        yield {
+                            "type": "status",
+                            "kind": "tool_start",
+                            "tool": tool,
+                            "label": self._tool_label(tool, running=True),
+                        }
+                    elif event_name == "on_tool_end":
+                        tool = str(event.get("name") or "tool")
+                        yield {
+                            "type": "status",
+                            "kind": "tool_end",
+                            "tool": tool,
+                            "label": self._tool_label(tool, running=False),
+                        }
+                    elif event_name == "on_chain_end":
+                        data = event.get("data", {}) if isinstance(event, dict) else {}
+                        output = data.get("output") if isinstance(data, dict) else None
+                        if isinstance(output, AgentResponse) or (
+                            isinstance(output, dict)
+                            and ("structured_response" in output or "messages" in output or {"type", "content"}.issubset(output))
+                        ):
+                            candidate = output
+            else:
+                # Test doubles and older graph wrappers may only implement ainvoke.
+                candidate = await self.agent.ainvoke(
+                    {"messages": [{"role": "user", "content": content}]},
+                    config=_config(session_id),
+                )
+
+            state = await self._read_state(session_id)
+            if isinstance(state, dict) and state.get("structured_response") is not None:
+                candidate = state
+            elif candidate is None:
+                candidate = state
+            response = self._normalize_response(candidate)
+            result = self._persist_response(session_id, response, started)
+            yield {"type": "message", "message": result.model_dump()}
+        except Exception as error:
+            log_event(logger, "AGENT_ERROR", session_id=session_id, error=error)
+            yield {"type": "error", "message": f"Agent 暂时无法完成请求：{error}"}
+
+    def _persist_response(self, session_id: int, response: AgentResponse, started: float) -> MessageResponse:
         response_message_id = str(uuid.uuid4())
         message_store.save_message(
             session_id,
@@ -84,11 +155,18 @@ class AgentService:
             elapsed_ms=round((time.perf_counter() - started) * 1000, 1),
             content=response.content,
         )
-        return MessageResponse(
-            **response.model_dump(),
-            message_id=response_message_id,
-            session_id=session_id,
-        )
+        return MessageResponse(**response.model_dump(), message_id=response_message_id, session_id=session_id)
+
+    @staticmethod
+    def _tool_label(tool: str, *, running: bool) -> str:
+        labels = {
+            "get_weather": "天气信息",
+            "search_attractions": "景点信息",
+            "estimate_transport": "交通路线",
+            "retrieve_travel_knowledge": "旅行知识",
+        }
+        subject = labels.get(tool, tool)
+        return f"正在查询{subject}" if running else f"已完成{subject}查询"
 
     async def history(self, session_id: int) -> list[HistoryMessage]:
         if get_session(session_id) is None:

@@ -74,7 +74,11 @@ class ChatPane(QFrame):
     def set_busy(self, busy: bool, sending: bool) -> None:
         self.composer.setDisabled(busy)
         self.send_button.setDisabled(busy)
-        self.status.setText("正在整理你的旅程…" if sending else "")
+        if not sending:
+            self.status.setText("")
+
+    def set_activity(self, activity: str) -> None:
+        self.status.setText(activity)
 
     def clear_composer(self) -> None:
         self.composer.clear()

@@ -20,6 +20,7 @@ class TravelSessionController(QObject):
     plan_changed = pyqtSignal()
     error_changed = pyqtSignal(object)
     busy_changed = pyqtSignal()
+    activity_changed = pyqtSignal(str)
 
     def __init__(self, api: Any, parent: QObject | None = None):
         super().__init__(parent)
@@ -31,6 +32,7 @@ class TravelSessionController(QObject):
         self.current_plan: TravelPlan | None = None
         self.booting = False
         self.sending = False
+        self.agent_activity = ""
         self.session_operation_pending = False
         self.error: ClientError | None = None
         self._selection_generation = 0
@@ -65,6 +67,7 @@ class TravelSessionController(QObject):
         self.active_session_id = session_id
         self.messages = []
         self.current_plan = None
+        self._set_activity("")
         self._selection_generation += 1
         generation = self._selection_generation
         self.sessions_changed.emit()
@@ -108,15 +111,26 @@ class TravelSessionController(QObject):
         optimistic = HistoryMessage(f"local-{id(self)}-{len(self.messages)}", "user", text)
         self.messages.append(optimistic)
         self.sending = True
+        self._set_activity("正在分析你的旅行需求")
         self._set_error(None)
         self.messages_changed.emit()
         self._emit_busy()
-        self.api.send_message(
-            session_id,
-            text,
-            lambda response: self._on_sent(session_id, response),
-            lambda error: self._on_send_error(session_id, error),
-        )
+        stream = getattr(self.api, "send_message_stream", None)
+        if callable(stream):
+            stream(
+                session_id,
+                text,
+                lambda event: self._on_stream_event(session_id, event),
+                lambda response: self._on_sent(session_id, response),
+                lambda error: self._on_send_error(session_id, error),
+            )
+        else:
+            self.api.send_message(
+                session_id,
+                text,
+                lambda response: self._on_sent(session_id, response),
+                lambda error: self._on_send_error(session_id, error),
+            )
 
     def shutdown(self) -> None:
         cancel = getattr(self.api, "cancel_all", None)
@@ -199,6 +213,7 @@ class TravelSessionController(QObject):
 
     def _on_sent(self, session_id: int, response: MessageResponse) -> None:
         self.sending = False
+        self._set_activity("")
         if session_id == self.active_session_id:
             self.messages.append(HistoryMessage(response.message_id, "assistant", response.content, response.type, response.plan))
             if response.plan:
@@ -210,6 +225,7 @@ class TravelSessionController(QObject):
 
     def _on_send_error(self, session_id: int, error: ClientError) -> None:
         self.sending = False
+        self._set_activity("")
         self._emit_busy()
         self._set_error(error)
         if session_id == self.active_session_id:
@@ -236,6 +252,15 @@ class TravelSessionController(QObject):
         self.connection_state = state
         self.connection_changed.emit(state)
         self.state_changed.emit()
+
+    def _on_stream_event(self, session_id: int, event: dict[str, Any]) -> None:
+        if session_id != self.active_session_id or event.get("type") != "status":
+            return
+        self._set_activity(str(event.get("label") or "Agent 正在工作"))
+
+    def _set_activity(self, value: str) -> None:
+        self.agent_activity = value
+        self.activity_changed.emit(value)
 
     def _set_error(self, error: ClientError | None) -> None:
         self.error = error

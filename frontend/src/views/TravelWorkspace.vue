@@ -12,6 +12,7 @@ const {
   messages,
   currentPlan,
   loading,
+  activity,
   booting,
   error,
   initialize,
@@ -43,7 +44,7 @@ onMounted(initialize)
         @select="selectSession"
         @delete="removeSession"
       />
-      <ChatPanel :messages="messages" :loading="loading" :error="error" :disabled="!activeSession" @send="sendMessage" />
+      <ChatPanel :messages="messages" :loading="loading" :activity="activity" :error="error" :disabled="!activeSession" @send="sendMessage" />
       <ItineraryPanel :plan="currentPlan" />
     </div>
   </main>

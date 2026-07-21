@@ -54,7 +54,7 @@ class ChromaKnowledgeStore:
             collection=self.collection_name,
             embedding_model=self.embedding.model_name,
         )
-        self._ensure_index()
+        # self._ensure_index()
 
     def _documents(self) -> list[tuple[str, str]]:
         return load_markdown_documents(self.knowledge_path)

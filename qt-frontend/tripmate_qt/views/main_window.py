@@ -58,6 +58,7 @@ class MainWindow(QMainWindow):
         self.controller.plan_changed.connect(self._render_plan)
         self.controller.connection_changed.connect(self.session_pane.set_connection)
         self.controller.busy_changed.connect(self._render_busy)
+        self.controller.activity_changed.connect(self.chat_pane.set_activity)
         self.controller.error_changed.connect(self._render_error)
         self.controller.state_changed.connect(self._render_active)
 
@@ -68,6 +69,7 @@ class MainWindow(QMainWindow):
         self._render_active()
         self.session_pane.set_connection(self.controller.connection_state)
         self._render_busy()
+        self.chat_pane.set_activity(self.controller.agent_activity)
         self._render_error(self.controller.error)
 
     def _render_sessions(self) -> None:
@@ -85,6 +87,7 @@ class MainWindow(QMainWindow):
     def _render_busy(self) -> None:
         self.session_pane.set_busy(self.controller.is_busy)
         self.chat_pane.set_busy(self.controller.is_busy, self.controller.sending)
+        self.chat_pane.set_activity(self.controller.agent_activity)
 
     def _render_error(self, error: object) -> None:
         self.error_banner.setVisible(error is not None)

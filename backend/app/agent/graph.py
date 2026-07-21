@@ -38,7 +38,7 @@ def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever, trav
     if not settings.openai_api_key:
         raise RuntimeError("OPENAI_API_KEY must be configured for the travel agent")
 
-    model_kwargs = {"model": settings.model_name, "api_key": settings.openai_api_key, "temperature": 0.2}
+    model_kwargs = {"model": settings.model_name, "api_key": settings.openai_api_key}
     if settings.openai_base_url:
         model_kwargs["base_url"] = settings.openai_base_url
     model = ChatOpenAI(**model_kwargs)

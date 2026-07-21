@@ -6,6 +6,7 @@ import MessageComposer from './MessageComposer.vue'
 const props = defineProps({
   messages: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
+  activity: { type: String, default: '' },
   error: { type: String, default: '' },
   disabled: { type: Boolean, default: false },
 })
@@ -76,14 +77,14 @@ watch(() => props.loading, scrollToBottom)
           <MessageBubble v-for="message in messages" :key="message.id" :message="message" />
         </template>
 
-        <div v-if="loading" class="typing-row">
+        <div v-if="loading" class="typing-row" role="status" aria-live="polite">
           <div class="avatar agent-avatar" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
               <circle cx="12" cy="12" r="7.5" />
               <path d="M8.5 12h7M12 8.5v7M5 5l2 2M19 5l-2 2" />
             </svg>
           </div>
-          <div class="typing-bubble"><span></span><span></span><span></span><em>正在整理你的旅程</em></div>
+          <div class="typing-bubble"><span></span><span></span><span></span><em>{{ activity || '正在整理你的旅程' }}</em></div>
         </div>
       </div>
 

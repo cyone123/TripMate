@@ -5,7 +5,7 @@ from typing import Any
 
 from tripmate_qt.api.errors import ClientError
 from tripmate_qt.controllers.travel_session import TravelSessionController
-from tripmate_qt.domain.models import HistoryMessage, Session
+from tripmate_qt.domain.models import HistoryMessage, MessageResponse, Session
 
 
 @dataclass
@@ -27,9 +27,14 @@ class FakeApi:
     def delete_session(self, session_id, success, failure): self._queue(success, failure)
     def list_messages(self, session_id, success, failure): self._queue(success, failure)
     def send_message(self, session_id, content, success, failure): self._queue(success, failure)
-
     def succeed(self, index, value): self.pending[index].success(value)
     def fail(self, index, error): self.pending[index].failure(error)
+
+
+class StreamingFakeApi(FakeApi):
+    def send_message_stream(self, session_id, content, event, success, failure):
+        self.stream_event = event
+        self._queue(success, failure)
 
 
 def session(session_id: int) -> Session:
@@ -78,3 +83,19 @@ def test_failed_send_resyncs_history(qapp):
     assert controller.sending is False
     assert [message.id for message in controller.messages] == ["saved"]
     assert controller.error and "Agent 暂不可用" in controller.error.message
+
+
+def test_stream_activity_is_rendered_and_cleared_after_response(qapp):
+    api = StreamingFakeApi()
+    controller = TravelSessionController(api)
+    controller.sessions = [session(1)]
+    controller.active_session_id = 1
+
+    controller.send_message("杭州天气")
+    api.stream_event({"type": "status", "kind": "tool_start", "label": "正在查询天气信息"})
+    assert controller.agent_activity == "正在查询天气信息"
+    api.succeed(0, MessageResponse("text", "杭州天气不错。", None, (), "assistant-1", 1))
+
+    assert controller.sending is False
+    assert controller.agent_activity == ""
+    assert controller.messages[-1].content == "杭州天气不错。"

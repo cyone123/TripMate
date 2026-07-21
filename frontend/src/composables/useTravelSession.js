@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { createSession, deleteSession, listSessions } from '../api/sessions'
-import { listMessages, sendMessage as sendMessageRequest } from '../api/messages'
+import { listMessages, streamMessage as streamMessageRequest } from '../api/messages'
 
 // STUDENT TODO 6：完成前端消息状态
 //
@@ -20,6 +20,7 @@ export function useTravelSession() {
   const messages = ref([])
   const currentPlan = ref(null)
   const loading = ref(false)
+  const activity = ref('')
   const booting = ref(true)
   const error = ref('')
 
@@ -32,6 +33,7 @@ export function useTravelSession() {
   async function selectSession(sessionId) {
     if (loading.value) return
     error.value = ''
+    activity.value = ''
     activeSessionId.value = sessionId
     messages.value = await listMessages(sessionId)
     currentPlan.value = [...messages.value].reverse().find((message) => message.plan)?.plan || null
@@ -55,21 +57,35 @@ export function useTravelSession() {
     }
     messages.value.push(optimistic)
     loading.value = true
+    activity.value = '正在分析你的旅行需求'
     try {
-      const response = await sendMessageRequest(activeSessionId.value, content.trim())
-      messages.value.push({
-        id: response.message_id,
-        role: 'assistant',
-        content: response.content,
-        response_type: response.type,
+      let receivedMessage = false
+      await streamMessageRequest(activeSessionId.value, content.trim(), (event) => {
+        if (event.type === 'status') {
+          activity.value = event.label || 'Agent 正在工作'
+        } else if (event.type === 'message' && event.message) {
+          const response = event.message
+          receivedMessage = true
+          messages.value.push({
+            id: response.message_id,
+            role: 'assistant',
+            content: response.content,
+            response_type: response.type,
+            plan: response.plan || null,
+          })
+          if (response.plan) currentPlan.value = response.plan
+        } else if (event.type === 'error') {
+          throw new Error(event.message || 'Agent 暂时无法完成请求。')
+        }
       })
-      if (response.plan) currentPlan.value = response.plan
+      if (!receivedMessage) throw new Error('Agent 未返回有效响应。')
       await refreshSessions()
     } catch (requestError) {
       error.value = requestError.message
       messages.value = messages.value.filter((message) => message.id !== optimistic.id)
     } finally {
       loading.value = false
+      activity.value = ''
     }
   }
 
@@ -107,6 +123,7 @@ export function useTravelSession() {
     messages,
     currentPlan,
     loading,
+    activity,
     booting,
     error,
     initialize,
