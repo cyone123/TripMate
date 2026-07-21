@@ -38,6 +38,7 @@ QPushButton#deleteSession, QPushButton#copyMessage { color: #b42318; border: 0; 
 QFrame#userMessage { background: #e8f2fc; border: 1px solid #bfd6ec; border-radius: 6px; }
 QFrame#assistantMessage, QFrame#itineraryDay { background: #fafbfc; border: 1px solid #d9dde4; border-radius: 6px; }
 QLabel#messageRole, QLabel#dayHeading, QLabel#itemName { font-weight: 600; }
+QLabel#messageContent { padding: 2px 0; }
 QLabel#responseType { color: #0b6b3a; background: #ddf6e7; padding: 2px 6px; border-radius: 4px; }
 QLabel#destination { font-size: 21px; font-weight: 700; color: #0f4c81; }
 QLabel#planMetrics, QLabel#dayCost { color: #a44900; font-weight: 600; }

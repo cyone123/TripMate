@@ -43,7 +43,7 @@ class TravelPlan(BaseModel):
 
 class AgentResponse(BaseModel):
     type: Literal["text", "question", "itinerary"]
-    content: str
+    content: str = Field(description="消息正文，生成最终行程时，正文仅作简单总结")
     plan: TravelPlan | None = None
     tool_calls: list[str] = Field(default_factory=list)
 

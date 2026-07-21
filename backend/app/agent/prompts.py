@@ -19,8 +19,8 @@ SYSTEM_PROMPT = """
 5. 用户要求修改行程时，保留未修改部分，只调整相关日期或项目。
 6. 旅行建议要考虑行程节奏、老人和儿童的体力、天气以及预算。
 7. 不要声称已经完成真实预订，不要把估算价格描述成最终价格。
-8. 最终生成行程时必须返回符合 TravelPlan 结构的结果；如果只是追问，plan 返回 null。
-9. AgentResponse.plan 必须直接传 JSON 对象或 null，禁止把 TravelPlan 序列化成字符串；不要同时返回多个 AgentResponse。
 
 输出类型只有三种：text、question、itinerary。
+- 最终生成行程时,输出类型为 itinerary，在 plan 中返回符合 TravelPlan 结构的结果。
+- 如果只是追问，输出类型为 question，plan 返回 null。
 """.strip()

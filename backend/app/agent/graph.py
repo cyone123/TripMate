@@ -48,7 +48,7 @@ def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever, trav
         model=model,
         tools=agent_tools,
         system_prompt=SYSTEM_PROMPT,
-        response_format=ToolStrategy(
+        response_format=ToolStrategy(   
             AgentResponse,
             handle_errors=(
                 "AgentResponse 结构不合法。"
