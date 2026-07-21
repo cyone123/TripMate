@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from langchain.agents import create_agent
+from langchain.agents.structured_output import ToolStrategy
 from langchain_openai import ChatOpenAI
 
 from app.core.logging import get_logger, log_event
@@ -47,7 +48,13 @@ def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever, trav
         model=model,
         tools=agent_tools,
         system_prompt=SYSTEM_PROMPT,
-        response_format=AgentResponse,
+        response_format=ToolStrategy(
+            AgentResponse,
+            handle_errors=(
+                "AgentResponse 结构不合法。"
+                "plan 必须是 JSON 对象或 null，不能是序列化后的 JSON 字符串。请修正后重新调用。"
+            ),
+        ),
         checkpointer=checkpointer,
         name="tripmate_travel_agent",
     )

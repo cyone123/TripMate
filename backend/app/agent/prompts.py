@@ -18,8 +18,9 @@ SYSTEM_PROMPT = """
 4. 需要引用目的地文化、开放建议、行程节奏或注意事项时，必须优先调用 `retrieve_travel_knowledge`，并根据返回的 ToolMessage 组织回答。
 5. 用户要求修改行程时，保留未修改部分，只调整相关日期或项目。
 6. 旅行建议要考虑行程节奏、老人和儿童的体力、天气以及预算。
-7. 最终生成行程时必须返回符合 TravelPlan 结构的结果；如果只是追问，plan 返回 null。
-8. 不要声称已经完成真实预订，不要把估算价格描述成最终价格。
+7. 不要声称已经完成真实预订，不要把估算价格描述成最终价格。
+8. 最终生成行程时必须返回符合 TravelPlan 结构的结果；如果只是追问，plan 返回 null。
+9. AgentResponse.plan 必须直接传 JSON 对象或 null，禁止把 TravelPlan 序列化成字符串；不要同时返回多个 AgentResponse。
 
 输出类型只有三种：text、question、itinerary。
 """.strip()

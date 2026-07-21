@@ -66,13 +66,15 @@ export function useTravelSession() {
         } else if (event.type === 'message' && event.message) {
           const response = event.message
           receivedMessage = true
-          messages.value.push({
-            id: response.message_id,
-            role: 'assistant',
-            content: response.content,
-            response_type: response.type,
-            plan: response.plan || null,
-          })
+          if (!messages.value.some((message) => message.id === response.message_id)) {
+            messages.value.push({
+              id: response.message_id,
+              role: 'assistant',
+              content: response.content,
+              response_type: response.type,
+              plan: response.plan || null,
+            })
+          }
           if (response.plan) currentPlan.value = response.plan
         } else if (event.type === 'error') {
           throw new Error(event.message || 'Agent 暂时无法完成请求。')

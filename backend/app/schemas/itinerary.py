@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import json
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ItineraryItem(BaseModel):
@@ -45,3 +46,14 @@ class AgentResponse(BaseModel):
     content: str
     plan: TravelPlan | None = None
     tool_calls: list[str] = Field(default_factory=list)
+
+    @field_validator("plan", mode="before")
+    @classmethod
+    def parse_stringified_plan(cls, value: object) -> object:
+        """Accept OpenAI-compatible models that stringify nested tool arguments."""
+        if not isinstance(value, str):
+            return value
+        try:
+            return json.loads(value)
+        except json.JSONDecodeError:
+            return value

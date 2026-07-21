@@ -1,8 +1,10 @@
 from types import SimpleNamespace
 
 import pytest
+from langchain.agents.structured_output import ToolStrategy
 
 from app.agent.graph import build_agent
+from app.schemas.itinerary import AgentResponse
 
 
 class StubRetriever:
@@ -45,6 +47,9 @@ def test_agent_is_built_with_real_model_and_tools(monkeypatch):
     assert calls["model_kwargs"]["api_key"] == "provider-key"
     assert calls["model_kwargs"]["base_url"] == "https://provider.example/v1"
     assert calls["agent_kwargs"]["checkpointer"] is checkpointer
+    response_format = calls["agent_kwargs"]["response_format"]
+    assert isinstance(response_format, ToolStrategy)
+    assert response_format.schema is AgentResponse
     assert {tool.name for tool in calls["agent_kwargs"]["tools"]} == {
         "get_weather",
         "search_attractions",

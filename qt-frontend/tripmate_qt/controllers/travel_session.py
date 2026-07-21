@@ -215,7 +215,8 @@ class TravelSessionController(QObject):
         self.sending = False
         self._set_activity("")
         if session_id == self.active_session_id:
-            self.messages.append(HistoryMessage(response.message_id, "assistant", response.content, response.type, response.plan))
+            if not any(message.id == response.message_id for message in self.messages):
+                self.messages.append(HistoryMessage(response.message_id, "assistant", response.content, response.type, response.plan))
             if response.plan:
                 self.current_plan = response.plan
                 self.plan_changed.emit()

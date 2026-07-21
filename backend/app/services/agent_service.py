@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 import uuid
 from collections.abc import AsyncIterator
 from typing import Any
+
+from langchain_core.messages import RemoveMessage
 
 from app.core.logging import get_logger, log_event
 from app.schemas.itinerary import AgentResponse
@@ -15,6 +18,10 @@ from app.services.session_service import get_session, update_session
 
 
 logger = get_logger(__name__)
+
+
+class AgentOutputError(RuntimeError):
+    """Raised when the current turn did not produce a fresh valid response."""
 
 
 def _config(session_id: int) -> dict[str, dict[str, str]]:
@@ -33,13 +40,20 @@ class AgentService:
         self.agent = agent
         self.checkpointer = checkpointer
         self.max_history = max_history
+        self._session_locks: dict[int, asyncio.Lock] = {}
 
     async def send_message(self, session_id: int, content: str) -> MessageResponse:
+        async with self._session_lock(session_id):
+            return await self._send_message_locked(session_id, content)
+
+    async def _send_message_locked(self, session_id: int, content: str) -> MessageResponse:
         if get_session(session_id) is None:
             raise ValueError("SESSION_NOT_FOUND")
         started = time.perf_counter()
         log_event(logger, "AGENT_INPUT", session_id=session_id, thread_id=session_id, content=content)
         await self._ensure_projection(session_id)
+        before_message_ids = await self._state_message_ids(session_id)
+        before_response_marker = await self._structured_response_marker(session_id)
         user_message_id = str(uuid.uuid4())
         message_store.save_message(
             session_id,
@@ -49,7 +63,7 @@ class AgentService:
         )
         try:
             raw = await self.agent.ainvoke(
-                {"messages": [{"role": "user", "content": content}]},
+                {"messages": [{"role": "user", "content": content, "id": user_message_id}]},
                 config=_config(session_id),
             )
             log_event(
@@ -59,13 +73,24 @@ class AgentService:
                 raw_type=type(raw).__name__,
                 raw_keys=list(raw.keys()) if isinstance(raw, dict) else None,
             )
+            await self._require_fresh_response(session_id, before_response_marker)
             response = self._normalize_response(raw)
+        except asyncio.CancelledError as error:
+            await self._rollback_failed_turn(session_id, user_message_id, before_message_ids)
+            log_event(logger, "AGENT_CANCELLED", session_id=session_id, error=error)
+            raise
         except Exception as error:
+            await self._rollback_failed_turn(session_id, user_message_id, before_message_ids)
             log_event(logger, "AGENT_ERROR", session_id=session_id, error=error)
             raise
         return self._persist_response(session_id, response, started)
 
     async def stream_message(self, session_id: int, content: str) -> AsyncIterator[dict[str, Any]]:
+        async with self._session_lock(session_id):
+            async for event in self._stream_message_locked(session_id, content):
+                yield event
+
+    async def _stream_message_locked(self, session_id: int, content: str) -> AsyncIterator[dict[str, Any]]:
         """Stream tool lifecycle events, then persist and emit the final response.
 
         LangGraph's v2 event schema is used deliberately here: ``on_tool_start``
@@ -76,15 +101,19 @@ class AgentService:
             raise ValueError("SESSION_NOT_FOUND")
         started = time.perf_counter()
         await self._ensure_projection(session_id)
+        before_message_ids = await self._state_message_ids(session_id)
+        before_response_marker = await self._structured_response_marker(session_id)
         user_message_id = str(uuid.uuid4())
         message_store.save_message(session_id, role="user", content=content, message_id=user_message_id)
-        yield {"type": "status", "kind": "thinking", "label": "正在分析你的旅行需求"}
 
         candidate: Any = None
+        completed = False
+        rolled_back = False
         try:
+            yield {"type": "status", "kind": "thinking", "label": "正在分析你的旅行需求"}
             if hasattr(self.agent, "astream_events"):
                 async for event in self.agent.astream_events(
-                    {"messages": [{"role": "user", "content": content}]},
+                    {"messages": [{"role": "user", "content": content, "id": user_message_id}]},
                     config=_config(session_id),
                     version="v2",
                 ):
@@ -116,21 +145,33 @@ class AgentService:
             else:
                 # Test doubles and older graph wrappers may only implement ainvoke.
                 candidate = await self.agent.ainvoke(
-                    {"messages": [{"role": "user", "content": content}]},
+                    {"messages": [{"role": "user", "content": content, "id": user_message_id}]},
                     config=_config(session_id),
                 )
 
+            marker_supported = await self._require_fresh_response(session_id, before_response_marker)
             state = await self._read_state(session_id)
-            if isinstance(state, dict) and state.get("structured_response") is not None:
+            if marker_supported and isinstance(state, dict):
                 candidate = state
             elif candidate is None:
                 candidate = state
             response = self._normalize_response(candidate)
             result = self._persist_response(session_id, response, started)
+            completed = True
             yield {"type": "message", "message": result.model_dump()}
+        except asyncio.CancelledError as error:
+            await self._rollback_failed_turn(session_id, user_message_id, before_message_ids)
+            rolled_back = True
+            log_event(logger, "AGENT_CANCELLED", session_id=session_id, error=error)
+            raise
         except Exception as error:
+            await self._rollback_failed_turn(session_id, user_message_id, before_message_ids)
+            rolled_back = True
             log_event(logger, "AGENT_ERROR", session_id=session_id, error=error)
             yield {"type": "error", "message": f"Agent 暂时无法完成请求：{error}"}
+        finally:
+            if not completed and not rolled_back:
+                await self._rollback_failed_turn(session_id, user_message_id, before_message_ids)
 
     def _persist_response(self, session_id: int, response: AgentResponse, started: float) -> MessageResponse:
         response_message_id = str(uuid.uuid4())
@@ -254,7 +295,109 @@ class AgentService:
             target.delete_thread(thread_id)
         elif hasattr(target, "delete_for_thread"):
             target.delete_for_thread(thread_id)
+        self._session_locks.pop(session_id, None)
         log_event(logger, "AGENT_THREAD_DELETE", session_id=session_id, thread_id=thread_id)
+
+    def _session_lock(self, session_id: int) -> asyncio.Lock:
+        lock = self._session_locks.get(session_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._session_locks[session_id] = lock
+        return lock
+
+    async def _structured_response_marker(self, session_id: int) -> tuple[bool, Any]:
+        target = getattr(self.agent, "checkpointer", None) or self.checkpointer
+        config = _config(session_id)
+        try:
+            if hasattr(target, "aget_tuple"):
+                checkpoint_tuple = await target.aget_tuple(config)
+            elif hasattr(target, "get_tuple"):
+                checkpoint_tuple = target.get_tuple(config)
+            else:
+                return False, None
+        except Exception as error:
+            log_event(logger, "CHECKPOINT_MARKER_READ_ERROR", session_id=session_id, error=error)
+            return False, None
+        if checkpoint_tuple is None:
+            return True, None
+        checkpoint = getattr(checkpoint_tuple, "checkpoint", {})
+        versions = checkpoint.get("channel_versions", {}) if isinstance(checkpoint, dict) else {}
+        return True, versions.get("structured_response")
+
+    async def _require_fresh_response(
+        self,
+        session_id: int,
+        before_marker: tuple[bool, Any],
+    ) -> bool:
+        before_supported, before_version = before_marker
+        after_supported, after_version = await self._structured_response_marker(session_id)
+        marker_supported = before_supported and after_supported
+        if marker_supported and before_version == after_version:
+            log_event(
+                logger,
+                "AGENT_STALE_RESPONSE_BLOCKED",
+                session_id=session_id,
+                structured_response_version=after_version,
+            )
+            raise AgentOutputError("本轮结构化输出失败，没有生成新的有效回复，请重试。")
+        if after_supported and after_version is None:
+            raise AgentOutputError("本轮没有生成有效的结构化回复，请重试。")
+        return marker_supported
+
+    async def _state_message_ids(self, session_id: int) -> set[str] | None:
+        try:
+            state = await self._read_state(session_id)
+        except Exception as error:
+            log_event(logger, "AGENT_STATE_READ_ERROR", session_id=session_id, error=error)
+            return None
+        messages = state.get("messages", []) if isinstance(state, dict) else []
+        return {
+            str(message_id)
+            for message in messages
+            if (message_id := self._message_id(message)) is not None
+        }
+
+    async def _rollback_failed_turn(
+        self,
+        session_id: int,
+        user_message_id: str,
+        before_message_ids: set[str] | None,
+    ) -> None:
+        try:
+            message_store.delete_message(session_id, user_message_id)
+        except Exception as error:
+            log_event(logger, "MESSAGE_PROJECTION_ROLLBACK_ERROR", session_id=session_id, error=error)
+
+        if before_message_ids is None or not hasattr(self.agent, "aupdate_state"):
+            return
+        try:
+            state = await self._read_state(session_id)
+            messages = state.get("messages", []) if isinstance(state, dict) else []
+            new_message_ids = [
+                str(message_id)
+                for message in messages
+                if (message_id := self._message_id(message)) is not None
+                and str(message_id) not in before_message_ids
+            ]
+            if new_message_ids:
+                await self.agent.aupdate_state(
+                    _config(session_id),
+                    {"messages": [RemoveMessage(id=message_id) for message_id in new_message_ids]},
+                )
+                log_event(
+                    logger,
+                    "AGENT_TURN_ROLLBACK",
+                    session_id=session_id,
+                    removed_message_count=len(new_message_ids),
+                )
+        except Exception as error:
+            log_event(logger, "AGENT_TURN_ROLLBACK_ERROR", session_id=session_id, error=error)
+
+    @staticmethod
+    def _message_id(message: Any) -> Any:
+        if isinstance(message, dict):
+            return message.get("id")
+        return getattr(message, "id", None)
 
     async def _read_state(self, session_id: int) -> dict[str, Any]:
         config = _config(session_id)

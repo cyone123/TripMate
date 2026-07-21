@@ -92,3 +92,20 @@ def count_messages(session_id: int) -> int:
 
 def has_messages(session_id: int) -> bool:
     return count_messages(session_id) > 0
+
+
+def delete_message(session_id: int, message_id: str) -> bool:
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM session_messages WHERE session_id = ? AND id = ?",
+            (session_id, message_id),
+        )
+    deleted = cursor.rowcount > 0
+    log_event(
+        logger,
+        "MESSAGE_PROJECTION_DELETE",
+        session_id=session_id,
+        message_id=message_id,
+        deleted=deleted,
+    )
+    return deleted

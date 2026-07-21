@@ -99,3 +99,16 @@ def test_stream_activity_is_rendered_and_cleared_after_response(qapp):
     assert controller.sending is False
     assert controller.agent_activity == ""
     assert controller.messages[-1].content == "杭州天气不错。"
+
+
+def test_duplicate_response_id_is_only_rendered_once(qapp):
+    api = FakeApi()
+    controller = TravelSessionController(api)
+    controller.sessions = [session(1)]
+    controller.active_session_id = 1
+    response = MessageResponse("text", "杭州天气不错。", None, (), "assistant-1", 1)
+
+    controller._on_sent(1, response)
+    controller._on_sent(1, response)
+
+    assert [message.id for message in controller.messages] == ["assistant-1"]
