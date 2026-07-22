@@ -1,0 +1,1032 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#C5E803">
+  <title>TripMate 智能旅行规划系统 · 项目汇报答辩</title>
+  <style>
+    :root {
+      --paper:#fafaf8;
+      --paper-rgb:250,250,248;
+      --ink:#0a0a0a;
+      --ink-rgb:10,10,10;
+      --grey-1:#f0f0ee;
+      --grey-2:#d4d4d2;
+      --grey-3:#737373;
+      --accent:#C5E803;
+      --accent-rgb:197,232,3;
+      --accent-on:#0a0a0a;
+      --border-subtle:#d4d4d2;
+      --text-primary:#0a0a0a;
+      --text-secondary:#4e4e4e;
+      --text-helper:#737373;
+      --sans:Inter,"Helvetica Neue",Arial,"Microsoft YaHei UI","Noto Sans SC",sans-serif;
+      --mono:"JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+      --sp-3:8px;
+      --sp-4:12px;
+      --sp-5:16px;
+      --sp-6:24px;
+      --sp-7:32px;
+      --sp-8:40px;
+      --sp-9:48px;
+      --sp-10:64px;
+      --nav-safe-bottom:8vh;
+    }
+
+    * { box-sizing:border-box; }
+    html, body { width:100%; height:100%; margin:0; }
+    body {
+      overflow:hidden;
+      background:var(--paper);
+      color:var(--ink);
+      font-family:var(--sans);
+      letter-spacing:0;
+      -webkit-font-smoothing:antialiased;
+      text-rendering:optimizeLegibility;
+    }
+    button { font:inherit; }
+    .deck {
+      display:flex;
+      width:1000vw;
+      height:100vh;
+      transform:translate3d(0,0,0);
+      transition:transform 720ms cubic-bezier(.2,0,.2,1);
+      will-change:transform;
+    }
+    .slide {
+      position:relative;
+      flex:0 0 100vw;
+      width:100vw;
+      height:100vh;
+      overflow:hidden;
+      background:var(--paper);
+      color:var(--ink);
+      opacity:.72;
+      transition:opacity 520ms cubic-bezier(.2,0,.2,1);
+    }
+    .slide > .canvas-card,
+    .slide > .split-closing {
+      transform:scale(.985);
+      transform-origin:center center;
+      transition:transform 720ms cubic-bezier(.2,0,.2,1);
+    }
+    .slide.active {
+      opacity:1;
+    }
+    .slide.active > .canvas-card,
+    .slide.active > .split-closing {
+      transform:scale(1);
+    }
+    .slide.dark { background:var(--ink); color:var(--paper); }
+    .slide.accent { background:var(--accent); color:var(--accent-on); }
+    .canvas-card {
+      position:relative;
+      z-index:1;
+      width:100%;
+      height:100%;
+      padding:5.6vh 5vw 4.4vh;
+      display:flex;
+      flex-direction:column;
+      overflow:hidden;
+    }
+    .chrome-min {
+      position:relative;
+      z-index:3;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:2vw;
+      min-height:18px;
+      margin-bottom:4.4vh;
+      font-family:var(--mono);
+      font-size:max(14px,.72vw);
+      line-height:1.2;
+      font-weight:600;
+      text-transform:uppercase;
+      color:var(--text-helper);
+    }
+    .dark .chrome-min { color:rgba(250,250,248,.56); }
+    .accent .chrome-min { color:rgba(10,10,10,.62); }
+    .chrome-min .r { white-space:nowrap; }
+    .t-meta, .t-cat {
+      font-family:var(--mono);
+      font-size:max(14px,.74vw);
+      line-height:1.3;
+      font-weight:600;
+      text-transform:uppercase;
+    }
+    .t-meta { color:var(--text-helper); }
+    .dark .t-meta { color:rgba(250,250,248,.56); }
+    .t-cat { color:var(--accent); }
+    .accent .t-cat { color:var(--accent-on); }
+    .h-xl-zh {
+      margin:0;
+      max-width:none;
+      font-family:var(--sans);
+      font-size:min(5.2vw,9.2vh);
+      line-height:.98;
+      font-weight:200;
+      letter-spacing:0;
+    }
+    .h-md {
+      margin:0;
+      font-size:min(2.1vw,3.8vh);
+      line-height:1.12;
+      font-weight:300;
+      letter-spacing:0;
+    }
+    .lead {
+      margin:0;
+      font-size:max(18px,1.18vw);
+      line-height:1.58;
+      font-weight:400;
+      color:var(--text-secondary);
+    }
+    .dark .lead { color:rgba(250,250,248,.72); }
+    .body, .body-sm {
+      margin:0;
+      font-size:max(16px,1vw);
+      line-height:1.55;
+      font-weight:500;
+    }
+    .body { font-size:max(18px,1.08vw); }
+    .muted { color:var(--text-secondary); }
+    .dark .muted { color:rgba(250,250,248,.64); }
+    .mono { font-family:var(--mono); font-feature-settings:"tnum","ss01"; }
+    .accent-text { color:var(--accent); }
+    .hr-hairline { width:100%; height:1px; background:var(--border-subtle); }
+    .dark .hr-hairline { background:rgba(250,250,248,.18); }
+    .card-fill { background:var(--grey-1); color:var(--ink); }
+    .card-ink { background:var(--ink); color:var(--paper); }
+    .card-accent { background:var(--accent); color:var(--accent-on); }
+    .card-outlined { border:1px solid var(--border-subtle); }
+
+    [data-anim] {
+      opacity:0;
+      transform:translate3d(0,24px,0);
+      transition:opacity 560ms cubic-bezier(0,0,.3,1),transform 560ms cubic-bezier(0,0,.3,1);
+    }
+    .slide.active [data-anim] { opacity:1; transform:none; }
+    .slide.active [data-anim="kicker"] { transition-delay:80ms; }
+    .slide.active [data-anim="title"] { transition-delay:150ms; }
+    .slide.active [data-anim="lead"] { transition-delay:260ms; }
+    .slide.active [data-anim="grid"] { transition-delay:320ms; }
+    .slide.active [data-anim="bottom"] { transition-delay:420ms; }
+    [data-animate="statement"] [data-anim="title"] { transform:translate3d(-32px,0,0); }
+    [data-animate="timeline"] [data-anim="grid"] { transform:scaleX(.93); transform-origin:left center; }
+    [data-animate="system"] [data-anim="grid"] { transform:scale(.96); }
+    [data-animate="loop"] [data-anim="grid"] { transform:rotate(-2deg) scale(.96); }
+    .low-power .deck,
+    .low-power .slide,
+    .low-power .slide > .canvas-card,
+    .low-power .slide > .split-closing { transition:none; }
+    .low-power .slide { opacity:1; }
+    .low-power .slide > .canvas-card,
+    .low-power .slide > .split-closing { transform:none; }
+    .low-power [data-anim], .low-power .slide.active [data-anim] { opacity:1; transform:none; transition:none; }
+
+    .ascii-bg {
+      position:absolute;
+      inset:0;
+      z-index:0;
+      width:100%;
+      height:100%;
+      opacity:.26;
+      pointer-events:none;
+    }
+    .cover-body {
+      position:relative;
+      z-index:2;
+      flex:1;
+      display:grid;
+      grid-template-rows:auto 1fr auto;
+      gap:2.4vh;
+    }
+    .cover-title {
+      align-self:center;
+      margin:0;
+      max-width:none;
+      font-size:min(9.4vw,16vh);
+      line-height:.92;
+      font-weight:200;
+      letter-spacing:0;
+    }
+    .cover-title em { font-style:italic; font-weight:300; }
+    .cover-bottom {
+      display:grid;
+      grid-template-columns:1.5fr 1fr;
+      gap:6vw;
+      align-items:end;
+      border-top:1px solid rgba(10,10,10,.28);
+      padding-top:2vh;
+    }
+    .cover-bottom .lead { max-width:48ch; color:rgba(10,10,10,.78); }
+
+    .dot-field {
+      position:absolute;
+      inset:0;
+      opacity:.22;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 18 18'%3E%3Ccircle cx='9' cy='9' r='1.25' fill='%23fafaf8'/%3E%3C/svg%3E");
+      background-size:18px 18px;
+      pointer-events:none;
+    }
+    .statement-wrap {
+      position:relative;
+      z-index:2;
+      flex:1;
+      display:grid;
+      grid-template-columns:11fr 5fr;
+      gap:4vw;
+      align-items:center;
+    }
+    .statement-title {
+      margin:0;
+      font-size:min(7.2vw,12.5vh);
+      line-height:.96;
+      font-weight:200;
+      letter-spacing:0;
+    }
+    .statement-aside {
+      align-self:end;
+      border-top:1px solid rgba(250,250,248,.24);
+      padding-top:2vh;
+      padding-bottom:var(--nav-safe-bottom);
+    }
+
+    .duo-compare {
+      flex:1;
+      display:grid;
+      grid-template-columns:1fr 1px 1fr;
+      gap:3.4vw;
+      min-height:0;
+    }
+    .vrule { width:1px; background:var(--border-subtle); }
+    .duo-col { display:grid; grid-template-rows:auto auto 1fr; gap:2.2vh; }
+    .duo-number {
+      font-family:var(--mono);
+      font-size:min(5.6vw,9.6vh);
+      line-height:1;
+      font-weight:300;
+    }
+    .problem-list, .solution-list, .closing-list {
+      list-style:none;
+      margin:0;
+      padding:0;
+      display:grid;
+      align-content:start;
+    }
+    .problem-list li, .solution-list li {
+      display:grid;
+      grid-template-columns:28px 1fr;
+      gap:1vw;
+      padding:1.25vh 0;
+      border-top:1px solid var(--border-subtle);
+      font-size:max(16px,1.02vw);
+      line-height:1.35;
+      font-weight:500;
+    }
+    .solution-list li::before { content:"+"; font-family:var(--mono); font-weight:700; color:var(--ink); }
+    .problem-list li::before { content:"−"; font-family:var(--mono); font-weight:700; color:var(--grey-3); }
+
+    .timeline-head {
+      display:grid;
+      grid-template-columns:auto 1fr;
+      gap:4vw;
+      align-items:end;
+    }
+    .timeline-head .lead { justify-self:end; max-width:34ch; }
+    .timeline-h {
+      position:relative;
+      flex:1;
+      display:grid;
+      grid-template-columns:repeat(6,1fr);
+      gap:1.2vw;
+      align-items:center;
+      padding-bottom:var(--nav-safe-bottom);
+    }
+    .timeline-h::before {
+      content:"";
+      position:absolute;
+      top:45%;
+      left:0;
+      right:0;
+      height:1px;
+      background:var(--ink);
+    }
+    .tl-h-node {
+      position:relative;
+      z-index:1;
+      display:grid;
+      grid-template-rows:1fr 22px 1fr;
+      min-height:34vh;
+    }
+    .tl-copy { align-self:end; padding:0 1vw 2vh 0; }
+    .tl-copy.bottom { align-self:start; padding:2vh 1vw 0 0; }
+    .tl-dot {
+      align-self:center;
+      width:14px;
+      height:14px;
+      background:var(--accent);
+      border:4px solid var(--paper);
+      outline:1px solid var(--ink);
+    }
+    .tl-nb { display:block; margin-bottom:.9vh; font-family:var(--mono); font-size:max(14px,.74vw); font-weight:600; }
+    .tl-title { display:block; font-size:max(16px,1.04vw); line-height:1.3; font-weight:600; }
+    .tl-desc { display:block; margin-top:.6vh; font-size:max(16px,.9vw); line-height:1.42; color:var(--text-secondary); font-weight:500; }
+
+    .system-top {
+      display:grid;
+      grid-template-columns:6fr 10fr;
+      gap:5vw;
+      align-items:end;
+    }
+    .system-top .lead { max-width:54ch; }
+    .system-diagram {
+      flex:1;
+      min-height:0;
+      display:grid;
+      grid-template-columns:3fr 4fr 5fr 4fr;
+      gap:1.2vw;
+      align-items:stretch;
+      padding:3vh 0 2vh;
+    }
+    .system-layer {
+      position:relative;
+      display:flex;
+      flex-direction:column;
+      justify-content:space-between;
+      padding:2.4vh 1.6vw;
+      border:1px solid rgba(250,250,248,.25);
+    }
+    .system-layer.accent-layer { background:var(--accent); color:var(--accent-on); border-color:var(--accent); }
+    .system-layer .layer-nb { font-family:var(--mono); font-size:max(14px,.72vw); font-weight:600; }
+    .system-layer .layer-title { font-size:min(2vw,3.5vh); line-height:1.05; font-weight:300; }
+    .system-layer .layer-items { font-size:max(16px,.86vw); line-height:1.55; font-weight:500; color:rgba(250,250,248,.62); }
+    .system-layer.accent-layer .layer-items { color:rgba(10,10,10,.72); }
+    .system-notes { display:grid; grid-template-columns:repeat(3,1fr); gap:2vw; padding-bottom:var(--nav-safe-bottom); }
+    .system-note { border-top:1px solid rgba(250,250,248,.26); padding-top:1.2vh; }
+
+    .stack-row {
+      flex:1;
+      display:grid;
+      grid-template-columns:repeat(3,1fr);
+      gap:1.4vw;
+      align-items:stretch;
+      padding-bottom:var(--nav-safe-bottom);
+    }
+    .stack-card {
+      display:grid;
+      grid-template-rows:auto auto 1fr auto;
+      gap:2vh;
+      padding:3vh 2vw;
+    }
+    .stack-card .store-name { font-family:var(--mono); font-size:max(14px,.82vw); font-weight:600; }
+    .stack-card .store-title { font-size:min(2.6vw,4.6vh); line-height:1.05; font-weight:300; }
+    .stack-card .store-role { align-self:end; font-size:max(16px,1vw); line-height:1.52; font-weight:500; }
+    .stack-card .store-tag { border-top:1px solid currentColor; padding-top:1.1vh; font-family:var(--mono); font-size:max(14px,.72vw); font-weight:600; }
+
+    .four-cards {
+      flex:1;
+      display:grid;
+      grid-template-columns:repeat(4,1fr);
+      gap:1px;
+      background:var(--ink);
+      border-top:8px solid var(--accent);
+      margin-bottom:var(--nav-safe-bottom);
+    }
+    .four-card {
+      background:var(--paper);
+      padding:2.8vh 1.8vw;
+      display:flex;
+      flex-direction:column;
+      gap:2vh;
+    }
+    .four-card .fc-nb { font-family:var(--mono); font-size:min(3.8vw,6.8vh); line-height:1; font-weight:300; color:var(--grey-2); }
+    .four-card .fc-title { font-size:min(1.7vw,3vh); line-height:1.15; font-weight:400; }
+    .four-card .fc-copy { margin-top:auto; border-top:1px solid var(--border-subtle); padding-top:1.4vh; font-size:max(16px,.92vw); line-height:1.5; font-weight:500; color:var(--text-secondary); }
+
+    .loop-layout {
+      flex:1;
+      display:grid;
+      grid-template-columns:6fr 10fr;
+      gap:6vw;
+      min-height:0;
+      padding-bottom:var(--nav-safe-bottom);
+    }
+    .loop-steps { display:grid; grid-template-rows:repeat(4,1fr); }
+    .loop-step {
+      display:grid;
+      grid-template-columns:52px 1fr;
+      gap:1vw;
+      align-items:center;
+      border-top:1px solid rgba(250,250,248,.22);
+    }
+    .loop-step .nb { font-family:var(--mono); font-size:max(14px,.78vw); font-weight:600; color:var(--accent); }
+    .loop-step .txt strong { display:block; font-size:max(17px,1.12vw); font-weight:500; }
+    .loop-step .txt span { display:block; margin-top:.45vh; font-size:max(16px,.88vw); line-height:1.35; color:rgba(250,250,248,.56); font-weight:500; }
+    .loop-diagram {
+      position:relative;
+      display:grid;
+      place-items:center;
+      min-height:0;
+    }
+    .loop-ring {
+      position:relative;
+      width:min(25vw,36vh);
+      height:min(25vw,36vh);
+      border:1px solid rgba(250,250,248,.35);
+      border-left:9px solid var(--accent);
+      display:grid;
+      place-items:center;
+      transform:rotate(45deg);
+    }
+    .loop-core {
+      width:66%;
+      height:66%;
+      background:var(--accent);
+      color:var(--accent-on);
+      display:grid;
+      place-items:center;
+      text-align:center;
+      transform:rotate(-45deg);
+      padding:1vw;
+    }
+    .loop-core strong { font-size:min(2vw,3.4vh); line-height:1.05; font-weight:300; }
+    .loop-label {
+      position:absolute;
+      font-family:var(--mono);
+      font-size:max(14px,.74vw);
+      font-weight:600;
+      color:rgba(250,250,248,.72);
+    }
+    .loop-label.top { top:3%; left:50%; transform:translateX(-50%); }
+    .loop-label.right { right:4%; top:50%; transform:translateY(-50%); }
+    .loop-label.bottom { bottom:3%; left:50%; transform:translateX(-50%); }
+    .loop-label.left { left:3%; top:50%; transform:translateY(-50%); }
+
+    .manifesto {
+      flex:1;
+      display:grid;
+      grid-template-rows:1fr auto;
+      gap:3vh;
+    }
+    .manifesto-title {
+      align-self:center;
+      margin:0;
+      max-width:11ch;
+      font-size:min(7vw,12vh);
+      line-height:.96;
+      font-weight:200;
+      letter-spacing:0;
+    }
+    .ink-banner-full {
+      margin:0 -5vw -4.4vh;
+      padding:3.6vh 5vw calc(3.6vh + var(--nav-safe-bottom));
+      display:grid;
+      grid-template-columns:2fr repeat(3,1fr);
+      gap:3vw;
+      background:var(--ink);
+      color:var(--paper);
+    }
+    .banner-lead { font-size:min(2vw,3.5vh); line-height:1.12; font-weight:300; }
+    .banner-item { border-top:1px solid rgba(250,250,248,.26); padding-top:1.2vh; }
+    .banner-item strong { display:block; font-family:var(--mono); font-size:max(14px,.72vw); color:var(--accent); }
+    .banner-item span { display:block; margin-top:.8vh; font-size:max(16px,.94vw); line-height:1.42; font-weight:500; }
+
+    .split-closing { display:grid; grid-template-columns:1.15fr .85fr; width:100%; height:100%; }
+    .closing-left, .closing-right { padding:5.6vh 5vw 4.4vh; display:flex; flex-direction:column; }
+    .closing-left { background:var(--ink); color:var(--paper); }
+    .closing-right { background:var(--paper); color:var(--ink); }
+    .closing-left .chrome-min { color:rgba(250,250,248,.56); }
+    .closing-q {
+      margin:auto 0;
+      font-size:min(10vw,17vh);
+      line-height:.88;
+      font-weight:200;
+      letter-spacing:0;
+    }
+    .closing-q span { color:var(--accent); }
+    .closing-right .chrome-min { justify-content:flex-end; }
+    .closing-list { margin:auto 0; }
+    .closing-list li {
+      display:grid;
+      grid-template-columns:36px 1fr;
+      gap:1vw;
+      padding:2.1vh 0;
+      border-top:1px solid var(--border-subtle);
+      font-size:max(17px,1.08vw);
+      line-height:1.35;
+      font-weight:500;
+    }
+    .closing-list li span:first-child { font-family:var(--mono); font-weight:600; color:var(--grey-3); }
+    .closing-credit { margin-top:auto; border-top:8px solid var(--accent); padding-top:1.4vh; }
+
+    .deck-nav {
+      position:fixed;
+      z-index:50;
+      left:50%;
+      bottom:2.2vh;
+      transform:translateX(-50%);
+      display:flex;
+      align-items:center;
+      gap:8px;
+      mix-blend-mode:difference;
+    }
+    .nav-dot {
+      width:7px;
+      height:7px;
+      padding:0;
+      border:1px solid #fff;
+      background:transparent;
+      cursor:pointer;
+    }
+    .nav-dot.active { background:#fff; }
+    .nav-actions {
+      position:fixed;
+      z-index:51;
+      right:2.2vw;
+      bottom:1.5vh;
+      display:flex;
+      align-items:center;
+      gap:8px;
+      mix-blend-mode:difference;
+      color:#fff;
+    }
+    .nav-btn {
+      width:34px;
+      height:34px;
+      border:1px solid rgba(255,255,255,.55);
+      background:transparent;
+      color:#fff;
+      cursor:pointer;
+      display:grid;
+      place-items:center;
+      font-family:var(--mono);
+      font-size:18px;
+      line-height:1;
+    }
+    .nav-btn:focus-visible, .nav-dot:focus-visible, .overview-item:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+    .power-label { margin-right:6px; font-family:var(--mono); font-size:14px; font-weight:600; white-space:nowrap; }
+    .slide-counter {
+      position:fixed;
+      z-index:51;
+      left:2.2vw;
+      bottom:1.9vh;
+      font-family:var(--mono);
+      font-size:14px;
+      font-weight:600;
+      color:#fff;
+      mix-blend-mode:difference;
+    }
+
+    .overview {
+      position:fixed;
+      z-index:100;
+      inset:0;
+      display:none;
+      overflow:auto;
+      background:var(--ink);
+      color:var(--paper);
+      padding:6vh 5vw;
+    }
+    .overview.open { display:block; }
+    .overview-head { display:flex; align-items:end; justify-content:space-between; border-bottom:1px solid rgba(250,250,248,.25); padding-bottom:2vh; }
+    .overview-head h2 { margin:0; font-size:min(4vw,7vh); font-weight:200; }
+    .overview-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:2vw; padding:4vh 0; }
+    .overview-item {
+      min-height:23vh;
+      padding:2vh 1.5vw;
+      border:1px solid rgba(250,250,248,.25);
+      background:transparent;
+      color:var(--paper);
+      text-align:left;
+      cursor:pointer;
+      display:flex;
+      flex-direction:column;
+      justify-content:space-between;
+    }
+    .overview-item.current { border-top:8px solid var(--accent); }
+    .overview-nb { font-family:var(--mono); font-size:14px; color:var(--accent); font-weight:600; }
+    .overview-title { font-size:min(2vw,3.6vh); line-height:1.1; font-weight:300; }
+
+    @media (max-width:900px) {
+      .canvas-card { padding:4vh 5vw 7vh; overflow:auto; }
+      .chrome-min { margin-bottom:3vh; }
+      .cover-title { font-size:min(14vw,12vh); }
+      .statement-wrap, .loop-layout, .system-top { grid-template-columns:1fr; }
+      .statement-aside { align-self:start; padding-bottom:8vh; }
+      .duo-compare { gap:2.4vw; }
+      .timeline-h { grid-template-columns:repeat(3,1fr); gap:3vh 2vw; align-items:stretch; }
+      .timeline-h::before { display:none; }
+      .tl-h-node { min-height:16vh; grid-template-rows:auto 16px auto; border-top:1px solid var(--ink); }
+      .system-diagram { grid-template-columns:repeat(2,1fr); }
+      .system-notes { display:none; }
+      .stack-row { grid-template-columns:1fr; overflow:auto; }
+      .four-cards { grid-template-columns:repeat(2,1fr); }
+      .loop-diagram { display:none; }
+      .manifesto-title { font-size:min(10vw,9vh); }
+      .ink-banner-full { grid-template-columns:1fr 1fr; }
+      .split-closing { grid-template-columns:1fr; overflow:auto; }
+      .closing-left, .closing-right { min-height:100vh; }
+      .overview-grid { grid-template-columns:1fr; }
+      .power-label { display:none; }
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+      [data-anim] { transition:none !important; }
+      [data-anim] { opacity:1 !important; transform:none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main id="deck" class="deck" aria-live="polite">
+    <section class="slide accent hero" data-layout="S01" data-animate="hero" data-title="TripMate 智能旅行规划系统">
+      <canvas class="ascii-bg" aria-hidden="true"></canvas>
+      <div class="canvas-card">
+        <div class="chrome-min">
+          <div class="l">TripMate · Project Defense</div>
+          <div class="r">Swiss / Lemon Green · 01 / 10</div>
+        </div>
+        <div class="cover-body">
+          <div data-anim="kicker" class="t-cat">AI Agent × Travel Planning</div>
+          <h1 data-anim="title" class="cover-title">Trip<em>Mate</em><br>智能旅行规划</h1>
+          <div data-anim="bottom" class="cover-bottom">
+            <p class="lead">把分散的需求沟通、真实信息查询与每日行程编排，收进一个可持续修改的对话式工作台。</p>
+            <div class="mono body-sm" style="text-align:right">课程项目汇报答辩<br>8–10 MIN · 2026</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide dark hero" data-layout="S09" data-animate="statement" data-title="旅行规划不是一段回答">
+      <div class="dot-field" aria-hidden="true"></div>
+      <div class="canvas-card">
+        <div class="chrome-min">
+          <div class="l">01 · Problem Reframing</div>
+          <div class="r">02 / 10</div>
+        </div>
+        <div class="statement-wrap">
+          <h2 data-anim="title" class="statement-title">旅行规划<br>不是一段回答<br><span class="accent-text">而是一个闭环</span></h2>
+          <div data-anim="lead" class="statement-aside">
+            <div class="t-cat">Core Thesis</div>
+            <p class="lead" style="margin-top:1.4vh">真正困难的不是“写出攻略”，而是让需求、实时信息、路线约束和后续修改保持一致。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide light" data-layout="S08" data-animate="compare" data-title="从信息拼接到任务闭环">
+      <div class="canvas-card">
+        <div class="chrome-min">
+          <div class="l">02 · Context / Before & After</div>
+          <div class="r">03 / 10</div>
+        </div>
+        <div data-anim="head" style="display:flex;flex-direction:column;gap:1.2vh;margin-bottom:4vh">
+          <div class="t-meta">Planning Experience</div>
+          <h2 class="h-xl-zh">从信息拼接，到任务闭环</h2>
+        </div>
+        <div data-anim="grid" class="duo-compare">
+          <div class="duo-col">
+            <div class="duo-number muted">BEFORE</div>
+            <h3 class="h-md">传统旅行规划</h3>
+            <ul class="problem-list">
+              <li>地图、攻略、天气、交通之间反复切换</li>
+              <li>固定模板难以表达预算与同行人约束</li>
+              <li>局部修改牵动整份计划，维护成本高</li>
+              <li>纯聊天回答可能失真，格式也不稳定</li>
+            </ul>
+          </div>
+          <div class="vrule" aria-hidden="true"></div>
+          <div class="duo-col">
+            <div class="duo-number">TRIPMATE</div>
+            <h3 class="h-md">Agent 规划工作台</h3>
+            <ul class="solution-list">
+              <li>自然语言输入，按重要性补全关键信息</li>
+              <li>按需调用天气、景点、交通与 RAG 工具</li>
+              <li>输出结构化 TravelPlan，双端稳定渲染</li>
+              <li>多会话独立记忆，支持连续局部修改</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide light" data-layout="S11" data-animate="timeline" data-title="一次规划如何完成">
+      <div class="canvas-card">
+        <div class="chrome-min">
+          <div class="l">03 · Agent Workflow</div>
+          <div class="r">04 / 10</div>
+        </div>
+        <div data-anim="head" class="timeline-head">
+          <div>
+            <div class="t-meta">Six-Step Flow</div>
+            <h2 class="h-xl-zh" style="margin-top:1.2vh">一次规划，如何完成</h2>
+          </div>
+          <p class="lead">Agent 根据当前状态决定追问、调用工具或生成计划，服务层负责校验、持久化与流式反馈。</p>
+        </div>
+        <div data-anim="grid" class="timeline-h">
+          <div class="tl-h-node"><div class="tl-copy"><span class="tl-nb">01</span><span class="tl-title">描述需求</span><span class="tl-desc">目的地、天数、预算与偏好</span></div><div class="tl-dot"></div><div></div></div>
+          <div class="tl-h-node"><div></div><div class="tl-dot"></div><div class="tl-copy bottom"><span class="tl-nb">02</span><span class="tl-title">补全约束</span><span class="tl-desc">缺少关键条件时优先追问</span></div></div>
+          <div class="tl-h-node"><div class="tl-copy"><span class="tl-nb">03</span><span class="tl-title">选择工具</span><span class="tl-desc">天气、POI、交通或知识检索</span></div><div class="tl-dot"></div><div></div></div>
+          <div class="tl-h-node"><div></div><div class="tl-dot"></div><div class="tl-copy bottom"><span class="tl-nb">04</span><span class="tl-title">组织行程</span><span class="tl-desc">把事实与偏好编排为每日计划</span></div></div>
+          <div class="tl-h-node"><div class="tl-copy"><span class="tl-nb">05</span><span class="tl-title">校验落库</span><span class="tl-desc">Pydantic 约束并保存消息投影</span></div><div class="tl-dot"></div><div></div></div>
+          <div class="tl-h-node"><div></div><div class="tl-dot"></div><div class="tl-copy bottom"><span class="tl-nb">06</span><span class="tl-title">流式呈现</span><span class="tl-desc">状态事件 + 最终结构化消息</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide dark" data-layout="S17" data-animate="system" data-title="五层架构，一个智能中枢">
+      <div class="canvas-card">
+        <div class="chrome-min">
+          <div class="l">04 · System Architecture</div>
+          <div class="r">05 / 10</div>
+        </div>
+        <div data-anim="head" class="system-top">
+          <div>
+            <div class="t-cat">Five-Layer System</div>
+            <h2 class="h-xl-zh" style="margin-top:1.2vh">五层架构<br>一个智能中枢</h2>
+          </div>
+          <p class="lead">统一 API 把 Vue 3 与 PyQt5 接入同一套 Agent 能力；LangGraph 负责状态，工具层连接真实旅行服务与本地知识。</p>
+        </div>
+        <div data-anim="grid" class="system-diagram">
+          <div class="system-layer"><span class="layer-nb">01 / UI</span><strong class="layer-title">双端表现层</strong><span class="layer-items">Vue 3 Web<br>PyQt5 Desktop</span></div>
+          <div class="system-layer"><span class="layer-nb">02 / SERVICE</span><strong class="layer-title">FastAPI + AgentService</strong><span class="layer-items">REST / SSE<br>会话锁 / 消息投影</span></div>
+          <div class="system-layer accent-layer"><span class="layer-nb">03 / AGENT</span><strong class="layer-title">LangChain / LangGraph</strong><span class="layer-items">LLM 推理<br>工具选择<br>结构化输出</span></div>
+          <div class="system-layer"><span class="layer-nb">04–05 / CAPABILITY</span><strong class="layer-title">工具与数据</strong><span class="layer-items">高德 MCP / API<br>Chroma RAG<br>SQLite × 2</span></div>
+        </div>
+        <div data-anim="bottom" class="system-notes">
+          <div class="system-note"><div class="t-cat">统一契约</div><p class="body-sm muted" style="margin-top:.7vh">Web 与桌面端只依赖公开 `/api`，不读取内部数据库。</p></div>
+          <div class="system-note"><div class="t-cat">工具可切换</div><p class="body-sm muted" style="margin-top:.7vh">旅行能力可选择高德 MCP 或 Web API 提供方。</p></div>
+          <div class="system-note"><div class="t-cat">启动即装配</div><p class="body-sm muted" style="margin-top:.7vh">依赖在 FastAPI lifespan 中构建并随应用生命周期释放。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide light" data-layout="S05" data-animate="stack" data-title="三类存储，三种职责">
+      <div class="canvas-card">
+        <div class="chrome-min">
+          <div class="l">05 · Persistence Design</div>
+          <div class="r">06 / 10</div>
+        </div>
+        <div data-anim="head" style="display:flex;flex-direction:column;gap:1.2vh;margin-bottom:4.4vh">
+          <div class="t-meta">Separation of Concerns</div>
+          <h2 class="h-xl-zh">三类存储，三种职责</h2>
+          <p class="lead" style="max-width:58ch">UI 历史、Agent 记忆与知识检索被明确分开，避免让前端依赖 LangGraph 内部消息格式。</p>
+        </div>
+        <div data-anim="grid" class="stack-row">
+          <article class="stack-card card-fill">
+            <div class="store-name">01 / tripmate.db</div>
+            <h3 class="store-title">应用消息投影</h3>
+            <p class="store-role">会话、聊天历史与行程卡片的数据源；双端恢复界面时只读取这里。</p>
+            <div class="store-tag">SOURCE OF TRUTH / UI</div>
+          </article>
+          <article class="stack-card card-ink">
+            <div class="store-name">02 / checkpoints.db</div>
+            <h3 class="store-title">Agent 多轮记忆</h3>
+            <p class="store-role">按 `session_id → thread_id` 隔离状态，保存上下文与工具执行过程。</p>
+            <div class="store-tag">LANGGRAPH STATE</div>
+          </article>
+          <article class="stack-card card-accent">
+            <div class="store-name">03 / data/chroma</div>
+            <h3 class="store-title">向量知识库</h3>
+            <p class="store-role">检索 Markdown 旅行资料，为文化背景、节奏建议和注意事项提供依据。</p>
+            <div class="store-tag">RAG CONTEXT</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide light" data-layout="S19" data-animate="cards" data-title="可靠，不只是在成功时工作">
+      <div class="canvas-card">
+        <div class="chrome-min">
+          <div class="l">06 · Reliability by Design</div>
+          <div class="r">07 / 10</div>
+        </div>
+        <div data-anim="head" style="display:flex;flex-direction:column;gap:1.2vh;margin-bottom:4.4vh">
+          <div class="t-meta">Engineering Integrity</div>
+          <h2 class="h-xl-zh">可靠，不只是在成功时工作</h2>
+        </div>
+        <div data-anim="grid" class="four-cards">
+          <article class="four-card"><div class="fc-nb">01</div><h3 class="fc-title">会话级并发锁</h3><p class="fc-copy">同一会话整轮串行，不同会话仍可并行，避免上下文和消息写入交错。</p></article>
+          <article class="four-card"><div class="fc-nb">02</div><h3 class="fc-title">新鲜响应校验</h3><p class="fc-copy">比较结构化响应通道版本，拒绝把上一轮结果误当成当前回答。</p></article>
+          <article class="four-card"><div class="fc-nb">03</div><h3 class="fc-title">失败整轮回滚</h3><p class="fc-copy">取消或异常时移除本轮消息，防止失败状态污染后续记忆。</p></article>
+          <article class="four-card"><div class="fc-nb">04</div><h3 class="fc-title">脱敏与确定性测试</h3><p class="fc-copy">过滤服务凭据；测试替身隔离 LLM、Embedding 与旅行 API。</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide dark" data-layout="S14" data-animate="loop" data-title="计划不是终点，修改也是流程的一部分">
+      <div class="canvas-card">
+        <div class="chrome-min">
+          <div class="l">07 · Multi-Turn Experience</div>
+          <div class="r">08 / 10</div>
+        </div>
+        <div data-anim="head" style="display:flex;flex-direction:column;gap:1.2vh;margin-bottom:3vh">
+          <div class="t-cat">Continuous Planning Loop</div>
+          <h2 class="h-xl-zh">计划不是终点<br>修改也是流程的一部分</h2>
+        </div>
+        <div data-anim="grid" class="loop-layout">
+          <div class="loop-steps">
+            <div class="loop-step"><span class="nb">01</span><div class="txt"><strong>理解当前计划</strong><span>从会话 Checkpoint 恢复上下文</span></div></div>
+            <div class="loop-step"><span class="nb">02</span><div class="txt"><strong>定位修改范围</strong><span>识别“第二天轻松一点”等局部意图</span></div></div>
+            <div class="loop-step"><span class="nb">03</span><div class="txt"><strong>重新查询与编排</strong><span>必要时再次调用真实旅行工具</span></div></div>
+            <div class="loop-step"><span class="nb">04</span><div class="txt"><strong>保存新版本</strong><span>更新结构化计划与前端消息投影</span></div></div>
+          </div>
+          <div class="loop-diagram" aria-label="多轮规划闭环图">
+            <div class="loop-ring"><div class="loop-core"><strong>可恢复的<br>个性化行程</strong></div></div>
+            <span class="loop-label top">MEMORY</span>
+            <span class="loop-label right">TOOLS</span>
+            <span class="loop-label bottom">PLAN</span>
+            <span class="loop-label left">FEEDBACK</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide accent hero" data-layout="S12" data-animate="manifesto" data-title="一套系统，三个价值维度">
+      <div class="canvas-card">
+        <div class="chrome-min">
+          <div class="l">08 · Value & Roadmap</div>
+          <div class="r">09 / 10</div>
+        </div>
+        <div class="manifesto">
+          <h2 data-anim="title" class="manifesto-title">一套系统<br>三个价值维度</h2>
+          <div data-anim="bottom" class="ink-banner-full">
+            <div class="banner-lead">从课程实践出发，落到可复用的任务型 Agent 架构。</div>
+            <div class="banner-item"><strong>USER</strong><span>降低规划门槛，减少跨平台查询与手工整理。</span></div>
+            <div class="banner-item"><strong>TEACHING</strong><span>贯通 Prompt、Tool、RAG、Memory 与结构化输出。</span></div>
+            <div class="banner-item"><strong>NEXT</strong><span>扩展酒店、铁路、地图编辑、导出与评测体系。</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide dark split" data-layout="S10" data-animate="closing" data-title="谢谢，欢迎提问">
+      <div class="split-closing">
+        <div class="closing-left">
+          <div class="chrome-min"><div class="l">TripMate · Project Defense</div><div class="r">10 / 10</div></div>
+          <h2 data-anim="title" class="closing-q">谢谢<br><span>Q&A</span></h2>
+          <div class="t-meta" style="color:rgba(250,250,248,.55)">Build a plan that can keep changing.</div>
+        </div>
+        <div class="closing-right">
+          <div class="chrome-min"><div class="r">Summary</div></div>
+          <ul data-anim="grid" class="closing-list">
+            <li><span>01</span><span>对话式需求补全，把输入门槛降下来</span></li>
+            <li><span>02</span><span>真实工具 + RAG，把事实依据接进来</span></li>
+            <li><span>03</span><span>结构化输出 + 三类存储，把结果稳定下来</span></li>
+            <li><span>04</span><span>双端复用 + 完整生命周期，把系统真正跑起来</span></li>
+          </ul>
+          <div class="closing-credit">
+            <div class="t-meta">TripMate / AI Agent Travel Planner</div>
+            <p class="body-sm muted" style="margin-top:.7vh">FastAPI · LangGraph · Chroma · Vue 3 · PyQt5</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav id="deckNav" class="deck-nav" aria-label="幻灯片分页"></nav>
+  <div id="slideCounter" class="slide-counter">01 / 10</div>
+  <div class="nav-actions" aria-label="演示控制">
+    <span id="powerLabel" class="power-label">B 静态</span>
+    <button id="prevBtn" class="nav-btn" type="button" title="上一页" aria-label="上一页">←</button>
+    <button id="nextBtn" class="nav-btn" type="button" title="下一页" aria-label="下一页">→</button>
+  </div>
+
+  <aside id="overview" class="overview" aria-hidden="true">
+    <div class="overview-head">
+      <div><div class="t-cat">Deck Index</div><h2>页面索引</h2></div>
+      <div class="t-meta" style="color:rgba(250,250,248,.55)">ESC 返回演示</div>
+    </div>
+    <div id="overviewGrid" class="overview-grid"></div>
+  </aside>
+
+  <script>
+    (() => {
+      const deck = document.getElementById('deck');
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const nav = document.getElementById('deckNav');
+      const counter = document.getElementById('slideCounter');
+      const overview = document.getElementById('overview');
+      const overviewGrid = document.getElementById('overviewGrid');
+      const powerLabel = document.getElementById('powerLabel');
+      let index = 0;
+      let wheelLock = false;
+      let pointerStart = null;
+      let asciiFrame = 0;
+
+      const pad = number => String(number).padStart(2, '0');
+
+      slides.forEach((slide, i) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'nav-dot';
+        dot.title = `第 ${i + 1} 页：${slide.dataset.title}`;
+        dot.setAttribute('aria-label', dot.title);
+        dot.addEventListener('click', () => go(i));
+        nav.appendChild(dot);
+
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'overview-item';
+        item.innerHTML = `<span class="overview-nb">${pad(i + 1)} / ${pad(slides.length)} · ${slide.dataset.layout}</span><span class="overview-title">${slide.dataset.title}</span>`;
+        item.addEventListener('click', () => { go(i); toggleOverview(false); });
+        overviewGrid.appendChild(item);
+      });
+
+      const dots = Array.from(nav.children);
+      const overviewItems = Array.from(overviewGrid.children);
+
+      function go(next) {
+        index = Math.max(0, Math.min(slides.length - 1, next));
+        deck.style.transform = `translate3d(${-index * 100}vw,0,0)`;
+        slides.forEach((slide, i) => slide.classList.toggle('active', i === index));
+        dots.forEach((dot, i) => dot.classList.toggle('active', i === index));
+        overviewItems.forEach((item, i) => item.classList.toggle('current', i === index));
+        counter.textContent = `${pad(index + 1)} / ${pad(slides.length)}`;
+        document.title = `${slides[index].dataset.title} · TripMate 项目答辩`;
+      }
+
+      function toggleOverview(force) {
+        const open = typeof force === 'boolean' ? force : !overview.classList.contains('open');
+        overview.classList.toggle('open', open);
+        overview.setAttribute('aria-hidden', String(!open));
+        if (open) overviewItems[index].focus();
+      }
+
+      function setLowPower(force) {
+        const enabled = typeof force === 'boolean' ? force : !document.body.classList.contains('low-power');
+        document.body.classList.toggle('low-power', enabled);
+        localStorage.setItem('tripmateDeckLowPower', enabled ? '1' : '0');
+        powerLabel.textContent = enabled ? 'B 动态' : 'B 静态';
+        if (enabled) {
+          cancelAnimationFrame(asciiFrame);
+          asciiFrame = 0;
+          drawAscii(true);
+        } else if (!asciiFrame) {
+          drawAscii(false);
+        }
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', () => go(index - 1));
+      document.getElementById('nextBtn').addEventListener('click', () => go(index + 1));
+
+      window.addEventListener('keydown', event => {
+        if (event.key === 'Escape') { toggleOverview(); return; }
+        if (overview.classList.contains('open')) return;
+        if (event.key === 'ArrowRight' || event.key === 'PageDown' || event.key === ' ') { event.preventDefault(); go(index + 1); }
+        if (event.key === 'ArrowLeft' || event.key === 'PageUp') { event.preventDefault(); go(index - 1); }
+        if (event.key === 'Home') go(0);
+        if (event.key === 'End') go(slides.length - 1);
+        if (event.key.toLowerCase() === 'b') setLowPower();
+      });
+
+      window.addEventListener('wheel', event => {
+        if (overview.classList.contains('open') || wheelLock || Math.abs(event.deltaY) < 20) return;
+        wheelLock = true;
+        go(index + (event.deltaY > 0 ? 1 : -1));
+        window.setTimeout(() => { wheelLock = false; }, 720);
+      }, { passive:true });
+
+      deck.addEventListener('pointerdown', event => { pointerStart = { x:event.clientX, y:event.clientY }; });
+      deck.addEventListener('pointerup', event => {
+        if (!pointerStart) return;
+        const dx = event.clientX - pointerStart.x;
+        const dy = event.clientY - pointerStart.y;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) go(index + (dx < 0 ? 1 : -1));
+        pointerStart = null;
+      });
+
+      function drawAscii(staticFrame) {
+        const canvas = document.querySelector('.ascii-bg');
+        const ctx = canvas.getContext('2d');
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(1, Math.floor(rect.width * dpr));
+        const height = Math.max(1, Math.floor(rect.height * dpr));
+        if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, rect.width, rect.height);
+        ctx.fillStyle = 'rgba(10,10,10,.62)';
+        ctx.font = '600 12px Consolas, monospace';
+        const chars = '·:+x#';
+        const t = staticFrame ? 2.6 : performance.now() * .00045;
+        for (let y = 16; y < rect.height; y += 18) {
+          for (let x = 10; x < rect.width; x += 14) {
+            const wave = Math.sin(x * .018 + t * 2.2) + Math.cos(y * .026 - t * 1.7) + Math.sin((x + y) * .009 - t);
+            const charIndex = Math.max(0, Math.min(chars.length - 1, Math.floor((wave + 3) / 6 * chars.length)));
+            if ((x / 14 + y / 18) % 3 !== 0) ctx.fillText(chars[charIndex], x, y);
+          }
+        }
+        if (!staticFrame && !document.body.classList.contains('low-power')) asciiFrame = requestAnimationFrame(() => drawAscii(false));
+      }
+
+      window.addEventListener('resize', () => { cancelAnimationFrame(asciiFrame); asciiFrame = 0; drawAscii(document.body.classList.contains('low-power')); });
+      const savedLowPower = localStorage.getItem('tripmateDeckLowPower') === '1';
+      go(0);
+      setLowPower(savedLowPower);
+    })();
+  </script>
+</body>
+</html>

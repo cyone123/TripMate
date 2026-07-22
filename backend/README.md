@@ -1,7 +1,5 @@
 # TripMate 后端
 
-完整的项目背景、代码结构、学生任务和验收标准见：[学生项目说明文档](../学生项目说明文档.md)。
-
 ## 启动
 
 ```powershell
@@ -38,7 +36,7 @@ Agent 注册 `retrieve_travel_knowledge` Tool。模型决定调用该工具后�
 LOG_LEVEL=INFO
 ```
 
-课堂中可以重点观察这些事件标签：
+重点事件标签：
 
 ```text
 [AGENT_INPUT]                 用户输入和 thread_id
@@ -53,21 +51,3 @@ LOG_LEVEL=INFO
 ```
 
 日志会自动截断长文本，不打印 API Key。若要课堂上观察更多底层细节，可以设置 `LOG_LEVEL=DEBUG`。
-
-## 学生 TODO
-
-代码中的 TODO 已按照学生说明文档编号：
-
-| TODO | 对应任务 | 主要位置 |
-|---|---|---|
-| 0 | 启动并理解模板 | 根目录 README |
-| 1 | 修改系统提示词 | `app/agent/prompts.py` |
-| 2 | 理解并扩展旅行工具 | `app/agent/tools/` |
-| 3 | 完成 Agent Graph 配置 | `app/agent/graph.py` |
-| 4 | 完善结构化输出 | `app/schemas/itinerary.py` |
-| 5 | 理解和验证 RAG | `app/agent/rag/`、`data/knowledge/` |
-| 6 | 完成前端消息状态 | `frontend/src/composables/`、`MessageBubble.vue` |
-| 7 | 完善每日行程卡片 | `frontend/src/components/ItineraryDayCard.vue` |
-| 8 | 补充测试 | `tests/` |
-
-教师参考实现已经保留。请先阅读 TODO 旁边的任务说明，再逐项修改和测试。

@@ -25,17 +25,6 @@ def build_real_agent_tools(retriever: KnowledgeRetriever, travel_tool_list=None)
 
 
 def build_agent(settings, checkpointer: Any, retriever: KnowledgeRetriever, travel_tool_list=None):
-    # STUDENT TODO 3 (必做)：完成 Agent Graph 配置
-    #
-    # 任务目标：理解模型、系统提示词、工具和 Checkpointer 如何组合成一个 Agent。
-    #
-    # 请完成或验证以下内容：
-    # 1. 找到模型、SYSTEM_PROMPT、travel_tools() 和 checkpointer 的接入位置；
-    # 2. 尝试注册一个新增工具，或增加一个明确的预算/体力约束；
-    # 3. 保留 checkpointer=checkpointer；
-    # 4. 保证每次请求继续使用 API 层传入的 session_id 对应的 thread_id，不能写死。
-    #
-    # 验收方式：创建两个会话，分别规划不同目的地，验证两边的记忆不会串线。
     if not settings.openai_api_key:
         raise RuntimeError("OPENAI_API_KEY must be configured for the travel agent")
 
